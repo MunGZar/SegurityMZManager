@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Taller 2: Backlog y Planificación de Sprints con TBD - SegurityMZ Manager</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap');
+
+    :root {
+      --bg-canvas: #f8fafc;
+      --grid-dot: #cbd5e1;
+      --miro-yellow: #ffd02f;
+      --miro-blue: #050038;
+      --postit-yellow: #fef08a;
+      --postit-green: #bbf7d0;
+      --postit-red: #fecaca;
+      --postit-blue: #bfdbfe;
+      --postit-purple: #e9d5ff;
+      --postit-orange: #fed7aa;
+      --frame-border: #cbd5e1;
+      --text-dark: #0f172a;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-canvas);
+      background-image: radial-gradient(var(--grid-dot) 1.5px, transparent 1.5px);
+      background-size: 24px 24px;
+      color: var(--text-dark);
+      min-width: 2600px;
+      padding-bottom: 80px;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      left: 0;
+      z-index: 1000;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid #e2e8f0;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 28px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+    }
+
+    .brand-section { display: flex; align-items: center; gap: 16px; }
+
+    .miro-logo {
+      background: var(--miro-yellow);
+      color: var(--miro-blue);
+      font-weight: 900;
+      font-size: 20px;
+      padding: 6px 14px;
+      border-radius: 8px;
+      letter-spacing: -0.5px;
+    }
+
+    .board-title { font-size: 16px; font-weight: 800; color: #0f172a; }
+
+    .board-badge {
+      font-size: 11px;
+      background: #e0e7ff;
+      color: #4338ca;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 6px;
+      text-transform: uppercase;
+    }
+
+    .header-actions { display: flex; align-items: center; gap: 20px; }
+
+    .timer-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #fee2e2;
+      border: 1px solid #fecaca;
+      color: #b91c1c;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-weight: 700;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+    }
+
+    .pulse {
+      width: 8px; height: 8px;
+      background: #ef4444; border-radius: 50%;
+      animation: pulse-anim 1.5s infinite;
+    }
+    @keyframes pulse-anim { 0% { opacity: 1; } 50% { opacity: 0.3; } 100% { opacity: 1; } }
+
+    .collaborators { display: flex; align-items: center; }
+    .avatar {
+      width: 32px; height: 32px; border-radius: 50%; border: 2px solid white;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 800; color: white; margin-left: -8px;
+    }
+    .av-po { background: #8b5cf6; margin-left: 0; }
+    .av-tl { background: #3b82f6; }
+    .av-dev { background: #10b981; }
+    .av-sm { background: #f59e0b; }
+
+    /* Grid Layout */
+    .canvas-container {
+      padding: 40px;
+      display: grid;
+      grid-template-columns: repeat(2, 1220px);
+      gap: 40px;
+      justify-content: center;
+    }
+
+    .miro-frame {
+      background: #ffffff;
+      border: 2px solid var(--frame-border);
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 10px 25px -5px rgba(0,0,0,0.05);
+      position: relative;
+    }
+
+    .frame-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 20px;
+      border-bottom: 2px dashed #f1f5f9;
+      padding-bottom: 14px;
+    }
+
+    .frame-tag {
+      font-size: 11px; font-weight: 800; text-transform: uppercase;
+      letter-spacing: 0.8px; color: #64748b; margin-bottom: 4px;
+    }
+
+    .frame-title { font-size: 21px; font-weight: 800; color: #0f172a; }
+
+    .frame-timer {
+      font-size: 12px; font-weight: 700; background: #f1f5f9;
+      color: #475569; padding: 6px 12px; border-radius: 8px;
+    }
+
+    /* Post-it */
+    .post-it {
+      padding: 14px; border-radius: 4px;
+      box-shadow: 2px 4px 10px rgba(0,0,0,0.08);
+      font-size: 12px; line-height: 1.4;
+    }
+    .post-it.yellow { background: var(--postit-yellow); border-left: 4px solid #eab308; }
+    .post-it.green  { background: var(--postit-green);  border-left: 4px solid #22c55e; }
+    .post-it.red    { background: var(--postit-red);    border-left: 4px solid #ef4444; }
+    .post-it.blue   { background: var(--postit-blue);   border-left: 4px solid #3b82f6; }
+    .post-it.purple { background: var(--postit-purple); border-left: 4px solid #a855f7; }
+    .post-it.orange { background: var(--postit-orange); border-left: 4px solid #f97316; }
+
+    .post-it-title { font-weight: 800; text-transform: uppercase; font-size: 11px; margin-bottom: 4px; }
+    .post-it-author { margin-top: 8px; font-size: 10px; font-weight: 700; color: #64748b; }
+
+    /* Block 1: Backlog Health Matrix */
+    .criteria-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .criteria-card {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .criteria-name { font-size: 12px; font-weight: 800; color: #1e293b; margin-bottom: 4px; }
+    .criteria-desc { font-size: 11px; color: #64748b; line-height: 1.35; }
+
+    .backlog-eval-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      margin-top: 10px;
+    }
+    .backlog-eval-table th {
+      background: #0f172a;
+      color: white;
+      text-align: left;
+      padding: 10px 12px;
+      font-weight: 700;
+    }
+    .backlog-eval-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #e2e8f0;
+      vertical-align: middle;
+    }
+    .badge-status {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .status-ready { background: #dcfce7; color: #166534; }
+    .status-reslice { background: #fef3c7; color: #92400e; }
+    .status-risky { background: #fee2e2; color: #991b1b; }
+
+    /* Block 2: Slicing Techniques */
+    .slicing-types {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .slice-compare-box {
+      border-radius: 10px;
+      padding: 16px;
+      border: 1px solid #e2e8f0;
+    }
+    .horizontal-box { background: #fff1f2; border-color: #fecdd3; }
+    .vertical-box { background: #ecfdf5; border-color: #a7f3d0; }
+
+    .techniques-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+    .technique-card {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 11px;
+    }
+    .technique-title { font-weight: 800; font-size: 12px; color: #0f172a; margin-bottom: 6px; }
+
+    /* Block 3: Sliced Stories Cards */
+    .re-slice-container {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+    .re-slice-card {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .re-slice-header {
+      font-weight: 800;
+      font-size: 13px;
+      color: #0f172a;
+      margin-bottom: 6px;
+    }
+    .re-slice-badge {
+      display: inline-block;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      background: #e0e7ff;
+      color: #3730a3;
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin-bottom: 10px;
+    }
+    .increment-item {
+      background: white;
+      border: 1px solid #e2e8f0;
+      border-left: 4px solid #3b82f6;
+      border-radius: 6px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+      font-size: 11px;
+    }
+
+    /* Block 4: Flow Sprint Planning */
+    .sprint-goal-box {
+      background: #eef2ff;
+      border: 1px solid #c7d2fe;
+      border-left: 4px solid #4f46e5;
+      padding: 14px 18px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+    }
+    .flow-columns {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+    .flow-column {
+      background: #f8fafc;
+      border-radius: 10px;
+      border: 1px solid #e2e8f0;
+      padding: 14px;
+    }
+    .flow-col-title {
+      font-size: 13px;
+      font-weight: 800;
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+      border-bottom: 2px solid #e2e8f0;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* Block 5: DoR & Agreements */
+    .dor-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    .dor-box {
+      background: #f8fafc;
+      border-radius: 12px;
+      border: 1px solid #e2e8f0;
+      padding: 18px;
+    }
+    .dor-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 12px;
+    }
+    .dor-check { color: #10b981; font-weight: 900; margin-right: 6px; }
+
+    .stamp-approved {
+      position: absolute;
+      bottom: 20px;
+      right: 28px;
+      border: 3px solid #10b981;
+      color: #10b981;
+      font-weight: 900;
+      font-size: 15px;
+      padding: 4px 12px;
+      border-radius: 8px;
+      text-transform: uppercase;
+      transform: rotate(-6deg);
+      letter-spacing: 1px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Topbar Miro -->
+  <header>
+    <div class="brand-section">
+      <div class="miro-logo">miro</div>
+      <div>
+        <span class="board-title">SegurityMZ Manager — Taller 2: Backlog y Planificación Orientada a Flujo</span>
+        <span class="board-badge" style="margin-left: 10px;">Scrum + TBD</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <div class="timer-pill">
+        <div class="pulse"></div>
+        <span>SESSION TIMER: 01:30:00</span>
+      </div>
+      <div class="collaborators">
+        <div class="avatar av-po" title="Product Owner (Jose)">PO</div>
+        <div class="avatar av-tl" title="Tech Lead (MunGZar)">TL</div>
+        <div class="avatar av-dev" title="Frontend Dev">DEV</div>
+        <div class="avatar av-sm" title="Scrum Master">SM</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Canvas con los 5 Bloques del Taller 2 -->
+  <div class="canvas-container">
+
+    <!-- BLOQUE 1: DIAGNÓSTICO DEL BACKLOG ACTUAL -->
+    <div class="miro-frame" id="frame-t2-1">
+      <div class="frame-header">
+        <div>
+          <div class="frame-tag">Bloque 1 • 20 Minutos</div>
+          <h2 class="frame-title">Diagnóstico del Backlog: ¿Qué tan TBD-friendly es hoy?</h2>
+        </div>
+        <div class="frame-timer">⏱️ 20:00</div>
+      </div>
+
+      <!-- 4 Criterios de Evaluación -->
+      <div class="criteria-grid">
+        <div class="criteria-card">
+          <div class="criteria-name">1. Tamaño Batch</div>
+          <div class="criteria-desc">¿Se puede desarrollar, probar e integrar a main en <strong>≤ 1 día de trabajo</strong>?</div>
+        </div>
+        <div class="criteria-card">
+          <div class="criteria-name">2. Verticalidad</div>
+          <div class="criteria-desc">¿Atraviesa BD + API + UI para entregar un <strong>resultado de negocio real</strong>?</div>
+        </div>
+        <div class="criteria-card">
+          <div class="criteria-name">3. Feature Toggle</div>
+          <div class="criteria-desc">¿Tiene definido el <strong>nombre del flag</strong> y si viaja oculto a producción?</div>
+        </div>
+        <div class="criteria-card">
+          <div class="criteria-name">4. Validación en Prod</div>
+          <div class="criteria-desc">¿Los <strong>Acceptance Criteria</strong> se pueden comprobar en prod tras Dark Launch?</div>
+        </div>
+      </div>
+
+      <!-- Tabla de Clasificación del Backlog -->
+      <table class="backlog-eval-table">
+        <thead>
+          <tr>
+            <th>Historia de Usuario</th>
+            <th>Tamaño</th>
+            <th>Vertical</th>
+            <th>Toggle</th>
+            <th>Val. Prod</th>
+            <th>Estado TBD</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>#1 Módulo de Compras (Dahua / Imou)</strong><br><span style="color:#64748b; font-size:11px;">Facturas, proveedores y actualización de stock</span></td>
+            <td>🔴 &gt; 3 días</td>
+            <td>🟢 Sí</td>
+            <td>🟢 flags.comprasModule</td>
+            <td>🟢 Sí</td>
+            <td><span class="badge-status status-reslice">🟡 Requiere Re-slice</span></td>
+          </tr>
+          <tr>
+            <td><strong>#2 Órdenes de Trabajo desde Cotización</strong><br><span style="color:#64748b; font-size:11px;">Botón de generación y asignación de técnico</span></td>
+            <td>🟡 ~2 días</td>
+            <td>🟢 Sí</td>
+            <td>🟢 flags.ordenesTrabajoV2</td>
+            <td>🟢 Sí</td>
+            <td><span class="badge-status status-reslice">🟡 Requiere Re-slice</span></td>
+          </tr>
+          <tr>
+            <td><strong>#3 Dashboard Financiero y Flujo de Caja</strong><br><span style="color:#64748b; font-size:11px;">Ingresos, compras y balance mensual gráfico</span></td>
+            <td>🔴 &gt; 5 días</td>
+            <td>🟡 Parcial</td>
+            <td>🔴 Sin definir</td>
+            <td>🟡 Dudosa</td>
+            <td><span class="badge-status status-risky">🔴 Muy Grande / Riesgosa</span></td>
+          </tr>
+          <tr>
+            <td><strong>#4 Enviar Cotización por WhatsApp / PDF</strong><br><span style="color:#64748b; font-size:11px;">Botón directo con mensaje y link correlativo</span></td>
+            <td>🟢 &lt; 1 día</td>
+            <td>🟢 Sí</td>
+            <td>🟢 No requiere</td>
+            <td>🟢 Inmediata</td>
+            <td><span class="badge-status status-ready">🟢 Lista para TBD</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- BLOQUE 2: TÉCNICAS DE SLICEADO VERTICAL -->
+    <div class="miro-frame" id="frame-t2-2">
+      <div class="frame-header">
+        <div>
+          <div class="frame-tag">Bloque 2 • 30 Minutos</div>
+          <h2 class="frame-title">Técnicas de Sliceado Vertical para TBD</h2>
+        </div>
+        <div class="frame-timer">⏱️ 30:00</div>
+      </div>
+
+      <!-- Comparación Horizontal vs Vertical -->
+      <div class="slicing-types">
+        <div class="slice-compare-box horizontal-box">
+          <strong style="color: #be123c; font-size: 13px;">❌ Slice Horizontal (Anti-patrón TBD)</strong>
+          <p style="font-size: 11px; color: #881337; margin-top: 6px;">
+            "Sprint 1: Toda la base de datos de compras. Sprint 2: Todos los endpoints. Sprint 3: Las pantallas."<br>
+            <strong>Problema:</strong> Ramas que duran semanas, sin valor de negocio hasta el último sprint y con riesgo crítico de merge hell.
+          </p>
+        </div>
+        <div class="slice-compare-box vertical-box">
+          <strong style="color: #047857; font-size: 13px;">✅ Slice Vertical (Pastel de capas finas)</strong>
+          <p style="font-size: 11px; color: #064e3b; margin-top: 6px;">
+            "Rebanada de 1 día que incluye: Tabla Prisma + Endpoint POST + Botón mínimo oculto tras flag."<br>
+            <strong>Ventaja:</strong> Compila, se integra diariamente a main y entrega valor comprobable en producción.
+          </p>
+        </div>
+      </div>
+
+      <!-- 4 Técnicas de Partición -->
+      <div class="techniques-row">
+        <div class="technique-card">
+          <div class="technique-title">1. Por Operación (CRUD)</div>
+          <p style="color:#475569;">Separar Creación de Listado y Edición. Primero <code>POST /compras</code> para capturar datos; luego visualización.</p>
+        </div>
+        <div class="technique-card">
+          <div class="technique-title">2. Por Regla de Negocio</div>
+          <p style="color:#475569;">Primer slice: cálculo de total directo sin descuentos. Segundo slice: cálculo de IVA y márgenes de cámaras.</p>
+        </div>
+        <div class="technique-card">
+          <div class="technique-title">3. Por UX (Camino Feliz)</div>
+          <p style="color:#475569;">Construir primero el flujo donde el técnico completa la orden exitosamente; luego validaciones de errores complejos.</p>
+        </div>
+        <div class="technique-card">
+          <div class="technique-title">4. Por Feature Toggle</div>
+          <p style="color:#475569;">Esqueleto visible solo para PO con <code>?ff_comprasModule=true</code>; resto de usuarios no ven ninguna perturbación.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- BLOQUE 3: HISTORIAS RE-SLICEADAS EN PRÁCTICA -->
+    <div class="miro-frame" id="frame-t2-3">
+      <div class="frame-header">
+        <div>
+          <div class="frame-tag">Bloque 3 • Práctica en Parejas</div>
+          <h2 class="frame-title">Historias Re-sliceadas para Integración Diaria</h2>
+        </div>
+        <div class="frame-timer">⏱️ 20:00</div>
+      </div>
+
+      <div class="re-slice-container">
+        <!-- Re-slice Compras -->
+        <div class="re-slice-card">
+          <div class="re-slice-header">📦 #1 Compras a Proveedores</div>
+          <span class="re-slice-badge">Toggle: flags.comprasModule</span>
+          <div class="increment-item">
+            <strong>Inc 1 (Día 1):</strong> Prisma Model + POST /compras con validación DTO.<br>
+            <span style="color:#3b82f6; font-size:10px;">AC: Registro guardado en DB sin UI pública.</span>
+          </div>
+          <div class="increment-item">
+            <strong>Inc 2 (Día 2):</strong> Pantalla /compras oculta en Sidebar tras toggle.<br>
+            <span style="color:#3b82f6; font-size:10px;">AC: Solo visible con localStorage ff_comprasModule=true.</span>
+          </div>
+          <div class="increment-item">
+            <strong>Inc 3 (Día 3):</strong> Formulario con selección de producto Dahua e ingreso de stock.<br>
+            <span style="color:#3b82f6; font-size:10px;">AC: Stock de Producto se incrementa en tiempo real.</span>
+          </div>
+        </div>
+
+        <!-- Re-slice Órdenes Trabajo -->
+        <div class="re-slice-card">
+          <div class="re-slice-header">🔧 #2 Órdenes de Trabajo</div>
+          <span class="re-slice-badge">Toggle: flags.ordenesTrabajoV2</span>
+          <div class="increment-item">
+            <strong>Inc 1 (Día 1):</strong> Endpoint POST /cotizaciones/:id/generar-ot (valida APROBADA).<br>
+            <span style="color:#3b82f6; font-size:10px;">AC: Crea OrdenTrabajo en estado PENDIENTE.</span>
+          </div>
+          <div class="increment-item">
+            <strong>Inc 2 (Día 2):</strong> Botón 'Generar OT' en Cotizaciones modal tras flag.<br>
+            <span style="color:#3b82f6; font-size:10px;">AC: Al hacer clic redirige con Toast de éxito.</span>
+          </div>
+          <div class="increment-item">
+            <strong>Inc 3 (Día 3):</strong> Asignación de técnico responsable y cambio de estado técnico.<br>
+            <span style="color:#3b82f6; font-size:10px;">AC: Técnico visualiza sus órdenes en pantalla.</span>
+          </div>
+        </div>
+
+        <!-- Re-slice Finanzas -->
+        <div class="re-slice-card">
+          <div class="re-slice-header">💰 #3 Dashboard Financiero</div>
+          <span class="re-slice-badge">Toggle: flags.finanzasModule</span>
+          <div class="increment-item">
+            <strong>Inc 1 (Día 1):</strong> Endpoint /finanzas/kpis con suma de cotizaciones aprobadas.<br>
+            <span style="color:#3b82f6; font-size:10px;">AC: Respuesta JSON con ingresos totales en < 100ms.</span>
+          </div>
+          <div class="increment-item">
+            <strong>Inc 2 (Día 2):</strong> Widget en Home envuelto en ErrorBoundary y Toggle.<br>
+            <span style="color:#3b82f6; font-size:10px;">AC: Si el flag está OFF, el Home funciona idéntico.</span>
+          </div>
+          <div class="increment-item">
+            <strong>Inc 3 (Día 3):</strong> Cálculo de egresos de compras para margen neto.<br>
+            <span style="color:#3b82f6; font-size:10px;">AC: Muestra tarjeta de Margen Operativo real.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BLOQUE 4: PLANIFICACIÓN DE SPRINT ORIENTADA A FLUJO -->
+    <div class="miro-frame" id="frame-t2-4">
+      <div class="frame-header">
+        <div>
+          <div class="frame-tag">Bloque 4 • 25 Minutos</div>
+          <h2 class="frame-title">Planificación de Sprint Orientada a Flujo</h2>
+        </div>
+        <div class="frame-timer">⏱️ 25:00</div>
+      </div>
+
+      <!-- Sprint Goal con Toggles -->
+      <div class="sprint-goal-box">
+        <strong style="color: #3730a3; font-size: 13px;">🎯 Sprint Goal del Próximo Sprint (SegurityMZ Manager):</strong>
+        <p style="font-size: 12px; color: #1e1b4b; margin-top: 6px; font-weight: 600;">
+          "Al final del sprint, el equipo comercial podrá generar Órdenes de Trabajo desde cotizaciones aprobadas y enviar la propuesta por WhatsApp, aunque la actualización de stock de compras aún esté detrás de flags.comprasModule."
+        </p>
+      </div>
+
+      <!-- Columnas de Integración Diaria -->
+      <div class="flow-columns">
+        <div class="flow-column">
+          <div class="flow-col-title" style="color: #0369a1;">
+            <span>Día 1 - 2 (Arranque)</span>
+            <span>⚡ Merge #1</span>
+          </div>
+          <div class="post-it blue" style="margin-bottom: 8px;">
+            <div class="post-it-title">Backend OT & WhatsApp</div>
+            <div class="post-it-text">POST /generar-ot + Botón directo de WhatsApp en Cotizaciones (Sin toggle, valor directo).</div>
+          </div>
+          <div class="post-it purple">
+            <div class="post-it-title">DB Compras</div>
+            <div class="post-it-text">Migración Prisma Compra/Detalle + POST base (Merge a main).</div>
+          </div>
+        </div>
+
+        <div class="flow-column">
+          <div class="flow-col-title" style="color: #4f46e5;">
+            <span>Día 3 - 4 (Expansión)</span>
+            <span>🚀 Dark UI</span>
+          </div>
+          <div class="post-it yellow" style="margin-bottom: 8px;">
+            <div class="post-it-title">UI Modal OT</div>
+            <div class="post-it-text">Botón condicionado en Cotizaciones modal + asignación técnica.</div>
+          </div>
+          <div class="post-it blue">
+            <div class="post-it-title">Dark Screen Compras</div>
+            <div class="post-it-text">Ruta /compras con formulario base visible solo para testers con toggle.</div>
+          </div>
+        </div>
+
+        <div class="flow-column">
+          <div class="flow-col-title" style="color: #15803d;">
+            <span>Día 5+ (Cierre & Release)</span>
+            <span>🎉 Release</span>
+          </div>
+          <div class="post-it green" style="margin-bottom: 8px;">
+            <div class="post-it-title">Validación OT en Vivo</div>
+            <div class="post-it-text">Técnicos prueban en tablets; release definitivo de flags.ordenesTrabajoV2.</div>
+          </div>
+          <div class="post-it orange">
+            <div class="post-it-title">Sprint Review con PO</div>
+            <div class="post-it-text">Demo en producción activando flags en vivo + métricas DORA.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BLOQUE 5: DEFINITION OF READY (DoR) Y ACUERDOS -->
+    <div class="miro-frame" id="frame-t2-5" style="grid-column: span 2;">
+      <div class="frame-header">
+        <div>
+          <div class="frame-tag">Bloque 5 • 15 Minutos</div>
+          <h2 class="frame-title">Definition of Ready (DoR) y Acuerdos para la Próxima Planning</h2>
+        </div>
+        <div class="frame-timer">⏱️ 15:00</div>
+      </div>
+
+      <div class="dor-grid">
+        <!-- DoR Checklist -->
+        <div class="dor-box">
+          <strong style="font-size: 14px; color: #0f172a; display: block; margin-bottom: 12px;">
+            📋 Definition of Ready (DoR) Mínimo para Entrar al Sprint:
+          </strong>
+          <ul class="dor-list">
+            <li><span class="dor-check">✓</span> <strong>Tamaño ≤ 1 Día:</strong> Sliceada para que cada commit/PR se integre en menos de 24 horas.</li>
+            <li><span class="dor-check">✓</span> <strong>Acceptance Criteria en Producción:</strong> Verificables una vez desplegado el código a main.</li>
+            <li><span class="dor-check">✓</span> <strong>Feature Toggle Declarado:</strong> Si viaja a medias, tiene asignado su nombre (ej. <code>flags.module_x</code>).</li>
+            <li><span class="dor-check">✓</span> <strong>Sin Dependencias Externas:</strong> No requiere contratos bloqueados ni aprobaciones pendientes.</li>
+            <li><span class="dor-check">✓</span> <strong>Validación Comprendida:</strong> PO y Developers saben de antemano cómo probar el camino feliz.</li>
+          </ul>
+        </div>
+
+        <!-- 3 Acciones Próxima Planning -->
+        <div class="dor-box" style="background: #f0fdf4; border-color: #bbf7d0;">
+          <strong style="font-size: 14px; color: #166534; display: block; margin-bottom: 12px;">
+            🤝 3 Acciones Concretas para la Próxima Planning:
+          </strong>
+          <ol style="margin-left: 18px; font-size: 12px; color: #14532d; display: flex; flex-direction: column; gap: 8px;">
+            <li><strong>Filtro Pre-Planning:</strong> Toda historia pasa por los 4 criterios de salud antes de ser presentada al equipo.</li>
+            <li><strong>Redactar Sprint Goal con Cláusula de Toggle:</strong> Claridad de qué función sale al cliente y cuál queda oculta.</li>
+            <li><strong>Compromiso Día 1:</strong> El primer ítem del Sprint Backlog debe tener su PR aprobado e integrado en las primeras 48 horas.</li>
+          </ol>
+          <div style="margin-top: 14px; font-size: 11px; color: #15803d; font-style: italic;">
+            "En la próxima Planning no estimaremos en puntos de historia; estimaremos si el slice puede entrar a main en 1 día."
+          </div>
+        </div>
+      </div>
+
+      <div class="stamp-approved">DoR RATIFICADO</div>
+    </div>
+
+  </div>
+
+</body>
+</html>

@@ -49,7 +49,20 @@
 
 ---
 
-## 4. Definition of Done (DoD) Preliminar
+## 4. Definition of Ready (DoR) y Definition of Done (DoD)
+
+### 4.1 Definition of Ready (DoR) Orientada a TBD
+Una historia o ítem del Product Backlog **solo puede entrar a la Sprint Planning** si cumple con los siguientes 5 criterios no negociables:
+
+1. **Tamaño ≤ 1 Día:** La historia está sliceada verticalmente de modo que cada incremento pueda desarrollarse, revisarse e integrarse a `main` en menos de 24 horas.
+2. **Acceptance Criteria en Producción:** Los criterios de aceptación están redactados para poder ser verificados en producción (o preview) una vez desplegado el incremento.
+3. **Estrategia de Feature Toggle Definida:** Se ha establecido explícitamente si la funcionalidad requiere Feature Flag, el nombre del flag (ej. `flags.comprasModule`) y su comportamiento por defecto (apagado).
+4. **Cero Dependencias Bloqueantes Externas:** No depende de contratos de API de terceros inconclusos, credenciales faltantes o aprobaciones externas fuera del control del equipo.
+5. **Estrategia de Validación Clara:** El PO y los Developers acuerdan de antemano cómo se probará el camino feliz y cómo se verificará la telemetría/rollback si algo falla.
+
+---
+
+### 4.2 Definition of Done (DoD) Preliminar
 
 Una tarea o slice se considera **Done** cuando cumple:
 
@@ -70,12 +83,24 @@ Una tarea o slice se considera **Done** cuando cumple:
 
 ## 5. Adaptación de Ceremonias Scrum a TBD + CD
 
-### 5.1 Sprint Planning
+### 5.1 Sprint Planning Orientada a Flujo
 - **Enfoque Clásico:** Estimar historias grandes de 5-13 puntos para entregar un incremento al final de dos semanas.
-- **Enfoque TBD + CD:** 
-  - Se slicean las historias en porciones de valor que tomen entre **0.5 y 1 día**.
-  - Se define la estrategia de Feature Flag de cada historia antes de escribir código.
-  - El objetivo del sprint es un flujo continuo de valor y mantener la estabilidad de `main`.
+- **Enfoque TBD + CD:**
+  1. **Sprint Goal Orientado a TBD:**
+     - Debe ser alcanzable incluso si solo los primeros incrementos se integran.
+     - *Plantilla obligatoria:* `"Al final del sprint los usuarios podrán [Hacer X con valor comercial], aunque [Función Y avanzada] todavía esté detrás de Feature Toggle."`
+     - *Ejemplo en SegurityMZ Manager:* `"Al final del sprint el administrador podrá registrar compras de proveedores y ver el stock actualizado, aunque el cálculo automático de margen todavía esté protegido por flags.comprasModule."`
+  2. **Reglas de Selección y Ordenamiento del Sprint Backlog:**
+     - Solo entran al sprint incrementos que cumplan con el **Definition of Ready (DoR)** (tamaño ≤ 1 día).
+     - Se ordenan por: **Valor + Riesgo de integración + Dependencia técnica**.
+     - **Regla de Oro:** El primer ítem del Sprint Backlog debe poder integrarse a `main` en el **Día 1 o Día 2**.
+  3. **Plan de Integración Diaria:**
+     - El tablero de sprint se visualiza con columnas de integración continua:
+       - **Día 1 - 2:** Infraestructura de datos, migraciones Prisma retrocompatibles y endpoints base (Merge inicial a `main`).
+       - **Día 3 - 4:** Componentes de interfaz con Dark Launching y botones condicionados por Feature Flag.
+       - **Día 5+:** Flujo completo E2E, pruebas con usuarios piloto y validación en producción para liberación.
+  4. **Ajuste de Capacidad Realista:**
+     - Se reserva un 20% de capacidad del sprint para: revisión ágil de PRs (< 2h de espera), atención inmediata de builds rotos en `main` y mejoras de scripts de CI/CD.
 
 ### 5.2 Daily Scrum (15 min)
 Se reemplazan las preguntas clásicas ("¿Qué hice ayer? ¿Qué haré hoy?") por preguntas de **flujo e integración continua**:
@@ -125,6 +150,12 @@ Se reemplazan las preguntas clásicas ("¿Qué hice ayer? ¿Qué haré hoy?") po
 
 ## 7. Decisiones Pendientes y Próximos Pasos
 
+### 7.1 Acuerdos para la Próxima Planning (Resultado Taller 2)
+1. **Filtro Estricto de DoR:** Ninguna historia entrará al Sprint Backlog si no tiene sus slices definidos de ≤ 1 día y su estrategia de Feature Toggle nombrada.
+2. **Sprint Goal con Cláusula de Toggle:** Redactar obligatoriamente el objetivo del sprint especificando qué parte queda en producción y qué parte permanece oculta tras flag.
+3. **Primer Merge en Día 1 o 2:** El primer incremento seleccionado en la Planning debe estar integrado y desplegado a `main` antes de que termine el segundo día del sprint.
+
+### 7.2 Decisiones Tecnológicas Pendientes
 1. **Gestión de Feature Flags:**
    - Corto Plazo: Utilidad in-code en frontend/backend (Variables de entorno o `lib/feature-flags.ts`).
    - Mediano Plazo: Evaluar ConfigCat o Unleash para encendido dinámico sin re-desplegar.
