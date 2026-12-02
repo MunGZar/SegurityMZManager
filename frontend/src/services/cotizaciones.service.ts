@@ -43,6 +43,12 @@ export interface Cotizacion {
     telefono?: string | null;
     direccion?: string | null;
   };
+  ordenTrabajo?: {
+    id: string;
+    folio: string;
+    estado: string;
+    deletedAt?: string | null;
+  } | null;
   detalles: CotizacionDetalle[];
 }
 
