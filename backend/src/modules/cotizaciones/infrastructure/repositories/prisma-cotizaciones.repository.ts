@@ -17,6 +17,14 @@ export class PrismaCotizacionesRepository implements ICotizacionesRepository {
   private get includeRelations() {
     return {
       cliente: true,
+      ordenTrabajo: {
+        select: {
+          id: true,
+          folio: true,
+          estado: true,
+          deletedAt: true,
+        },
+      },
       detalles: {
         orderBy: {
           orden: 'asc' as const,

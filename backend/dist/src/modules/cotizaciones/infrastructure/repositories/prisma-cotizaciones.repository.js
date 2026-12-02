@@ -21,6 +21,14 @@ let PrismaCotizacionesRepository = class PrismaCotizacionesRepository {
     get includeRelations() {
         return {
             cliente: true,
+            ordenTrabajo: {
+                select: {
+                    id: true,
+                    folio: true,
+                    estado: true,
+                    deletedAt: true,
+                },
+            },
             detalles: {
                 orderBy: {
                     orden: 'asc',

@@ -20,6 +20,7 @@ const categorias_module_1 = require("./modules/categorias/infrastructure/categor
 const productos_module_1 = require("./modules/productos/infrastructure/productos.module");
 const cotizaciones_module_1 = require("./modules/cotizaciones/infrastructure/cotizaciones.module");
 const ordenes_trabajo_module_1 = require("./modules/ordenes-trabajo/infrastructure/ordenes-trabajo.module");
+const dashboard_module_1 = require("./modules/dashboard/infrastructure/dashboard.module");
 let AppModule = class AppModule {
 };
 exports.AppModule = AppModule;
@@ -38,6 +39,7 @@ exports.AppModule = AppModule = __decorate([
             productos_module_1.ProductosModule,
             cotizaciones_module_1.CotizacionesModule,
             ordenes_trabajo_module_1.OrdenesTrabajoModule,
+            dashboard_module_1.DashboardModule,
         ],
         controllers: [app_controller_1.AppController],
         providers: [app_service_1.AppService],

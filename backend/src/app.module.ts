@@ -11,6 +11,7 @@ import { CategoriasModule } from './modules/categorias/infrastructure/categorias
 import { ProductosModule } from './modules/productos/infrastructure/productos.module';
 import { CotizacionesModule } from './modules/cotizaciones/infrastructure/cotizaciones.module';
 import { OrdenesTrabajoModule } from './modules/ordenes-trabajo/infrastructure/ordenes-trabajo.module';
+import { DashboardModule } from './modules/dashboard/infrastructure/dashboard.module';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { OrdenesTrabajoModule } from './modules/ordenes-trabajo/infrastructure/o
     ProductosModule,
     CotizacionesModule,
     OrdenesTrabajoModule,
+    DashboardModule,
   ],
   controllers: [AppController],
   providers: [AppService],

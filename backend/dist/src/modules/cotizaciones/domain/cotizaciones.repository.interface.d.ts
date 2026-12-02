@@ -4,6 +4,12 @@ import { UpdateCotizacionDto } from '../application/dtos/update-cotizacion.dto';
 import { GetCotizacionesQueryDto } from '../application/dtos/get-cotizaciones-query.dto';
 export type CotizacionConDetalles = Cotizacion & {
     cliente: Cliente;
+    ordenTrabajo?: {
+        id: string;
+        folio: string;
+        estado: string;
+        deletedAt: Date | null;
+    } | null;
     detalles: (CotizacionDetalle & {
         producto?: Producto | null;
     })[];
