@@ -1,4 +1,4 @@
-import { CotizacionDetalleTipo, CotizacionEstado } from '@prisma/client';
+import { CotizacionDetalleTipo, CotizacionEstado, CotizacionIvaModo, CotizacionTipoDocumento } from '@prisma/client';
 export declare class CreateCotizacionDetalleDto {
     productoId?: string;
     tipo: CotizacionDetalleTipo;
@@ -13,5 +13,12 @@ export declare class CreateCotizacionDto {
     observaciones?: string;
     descuento?: number;
     estado?: CotizacionEstado;
+    tipoDocumento?: CotizacionTipoDocumento;
+    validezDias?: number;
+    formaPago?: string;
+    tiempoEjecucion?: string;
+    garantiaTexto?: string;
+    ivaModo?: CotizacionIvaModo;
+    porcentajeIva?: number;
     detalles: CreateCotizacionDetalleDto[];
 }

@@ -25,6 +25,7 @@ export declare abstract class ICotizacionesRepository {
     abstract create(data: CreateCotizacionDto & {
         folio: string;
         subtotal: number;
+        impuesto: number;
         total: number;
     }): Promise<CotizacionConDetalles>;
     abstract findAll(query: GetCotizacionesQueryDto): Promise<PaginatedCotizaciones>;
@@ -32,6 +33,7 @@ export declare abstract class ICotizacionesRepository {
     abstract findByFolio(folio: string): Promise<CotizacionConDetalles | null>;
     abstract update(id: string, data: UpdateCotizacionDto & {
         subtotal?: number;
+        impuesto?: number;
         total?: number;
     }): Promise<CotizacionConDetalles>;
     abstract changeEstado(id: string, estado: CotizacionEstado): Promise<CotizacionConDetalles>;

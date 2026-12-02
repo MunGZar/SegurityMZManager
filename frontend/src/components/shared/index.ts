@@ -7,3 +7,4 @@ export * from './PageHeader';
 export * from './FilterToolbar';
 export * from './SearchableSelect';
 export * from './CommandPalette';
+export * from './FileUploadDropzone';

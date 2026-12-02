@@ -71,7 +71,7 @@ let PrismaCotizacionesRepository = class PrismaCotizacionesRepository {
         return `${prefix}${paddedNumber}`;
     }
     async create(data) {
-        const { clienteId, observaciones, descuento, estado, folio, subtotal, total, detalles, } = data;
+        const { clienteId, observaciones, descuento, estado, tipoDocumento, validezDias, formaPago, tiempoEjecucion, garantiaTexto, ivaModo, porcentajeIva, folio, subtotal, impuesto, total, detalles, } = data;
         return this.prisma.cotizacion.create({
             data: {
                 folio,
@@ -79,8 +79,16 @@ let PrismaCotizacionesRepository = class PrismaCotizacionesRepository {
                 observaciones,
                 descuento: descuento || 0,
                 subtotal,
+                impuesto: impuesto || 0,
                 total,
                 estado: estado || client_1.CotizacionEstado.BORRADOR,
+                ...(tipoDocumento && { tipoDocumento }),
+                ...(validezDias !== undefined && { validezDias }),
+                ...(formaPago !== undefined && { formaPago }),
+                ...(tiempoEjecucion !== undefined && { tiempoEjecucion }),
+                ...(garantiaTexto !== undefined && { garantiaTexto }),
+                ...(ivaModo && { ivaModo }),
+                ...(porcentajeIva !== undefined && { porcentajeIva }),
                 detalles: {
                     create: detalles.map((d, index) => ({
                         productoId: d.productoId || null,
@@ -152,7 +160,7 @@ let PrismaCotizacionesRepository = class PrismaCotizacionesRepository {
         return cotizacion;
     }
     async update(id, data) {
-        const { clienteId, observaciones, descuento, estado, subtotal, total, detalles, } = data;
+        const { clienteId, observaciones, descuento, estado, tipoDocumento, validezDias, formaPago, tiempoEjecucion, garantiaTexto, ivaModo, porcentajeIva, subtotal, impuesto, total, detalles, } = data;
         if (detalles) {
             await this.prisma.cotizacionDetalle.deleteMany({
                 where: { cotizacionId: id },
@@ -165,7 +173,15 @@ let PrismaCotizacionesRepository = class PrismaCotizacionesRepository {
                 ...(observaciones !== undefined && { observaciones }),
                 ...(descuento !== undefined && { descuento }),
                 ...(estado && { estado }),
+                ...(tipoDocumento && { tipoDocumento }),
+                ...(validezDias !== undefined && { validezDias }),
+                ...(formaPago !== undefined && { formaPago }),
+                ...(tiempoEjecucion !== undefined && { tiempoEjecucion }),
+                ...(garantiaTexto !== undefined && { garantiaTexto }),
+                ...(ivaModo && { ivaModo }),
+                ...(porcentajeIva !== undefined && { porcentajeIva }),
                 ...(subtotal !== undefined && { subtotal }),
+                ...(impuesto !== undefined && { impuesto }),
                 ...(total !== undefined && { total }),
                 ...(detalles && {
                     detalles: {

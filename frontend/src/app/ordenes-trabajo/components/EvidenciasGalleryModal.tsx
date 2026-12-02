@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { OrdenTrabajo, TipoEvidencia, AddEvidenciaPayload } from '@/services/ordenes-trabajo.service';
 import { Modal } from '@/components/shared/Modal';
+import { FileUploadDropzone } from '@/components/shared/FileUploadDropzone';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -115,11 +116,11 @@ export function EvidenciasGalleryModal({
 
               <div className="space-y-1 md:col-span-2">
                 <Label className="text-xs text-zinc-300">
-                  URL de Imagen o Documento <span className="text-red-400">*</span>
+                  Subir Foto / PDF o Pegar URL <span className="text-red-400">*</span>
                 </Label>
                 <Input
                   type="text"
-                  placeholder="https://..."
+                  placeholder="https://... o sube un archivo abajo"
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
                   required
@@ -127,6 +128,16 @@ export function EvidenciasGalleryModal({
                 />
               </div>
             </div>
+
+            <FileUploadDropzone
+              folder="evidencias"
+              value={url}
+              onUploaded={(uploadedUrl) => setUrl(uploadedUrl)}
+              onClear={() => setUrl('')}
+              allowCamera
+              compact
+              label="Arrastra la foto aquí, elige archivo o usa la cámara"
+            />
 
             <div className="flex flex-col sm:flex-row sm:items-end gap-3">
               <div className="flex-1 space-y-1">
@@ -163,8 +174,14 @@ export function EvidenciasGalleryModal({
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-h-[360px] overflow-y-auto custom-scrollbar pr-1">
                 {orden.evidencias.map((ev) => {
+                  const isPdf = ev.url.toLowerCase().endsWith('.pdf');
                   const isImage =
-                    ev.url.startsWith('http') || ev.url.endsWith('.jpg') || ev.url.endsWith('.png') || ev.url.endsWith('.webp');
+                    !isPdf &&
+                    (ev.url.startsWith('http') ||
+                      ev.url.endsWith('.jpg') ||
+                      ev.url.endsWith('.jpeg') ||
+                      ev.url.endsWith('.png') ||
+                      ev.url.endsWith('.webp'));
                   return (
                     <div
                       key={ev.id}
@@ -212,9 +229,14 @@ export function EvidenciasGalleryModal({
                             />
                           </button>
                         ) : (
-                          <div className="p-3 bg-zinc-900 rounded font-mono text-xs text-zinc-400 truncate">
-                            {ev.url}
-                          </div>
+                          <a
+                            href={ev.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block p-3 bg-zinc-900 rounded font-mono text-xs text-blue-400 hover:text-blue-300 truncate border border-zinc-800"
+                          >
+                            {isPdf ? '📄 Ver documento PDF' : ev.url}
+                          </a>
                         )}
 
                         {ev.descripcion && (

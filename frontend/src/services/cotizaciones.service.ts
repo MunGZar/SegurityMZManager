@@ -1,4 +1,5 @@
 import { fetchApi } from '@/lib/api';
+import { CotizacionIvaModo, CotizacionTipoDocumento } from './empresa.service';
 
 export type CotizacionEstado = 'BORRADOR' | 'ENVIADA' | 'APROBADA' | 'RECHAZADA' | 'VENCIDA';
 export type CotizacionDetalleTipo = 'PRODUCTO' | 'SERVICIO';
@@ -18,6 +19,7 @@ export interface CotizacionDetalle {
     codigoInterno: string;
     nombre: string;
     modelo?: string | null;
+    garantiaMeses?: number;
     marca?: { nombre: string } | null;
   } | null;
 }
@@ -28,6 +30,14 @@ export interface Cotizacion {
   clienteId: string;
   fecha: string;
   estado: CotizacionEstado;
+  tipoDocumento?: CotizacionTipoDocumento;
+  validezDias?: number;
+  formaPago?: string | null;
+  tiempoEjecucion?: string | null;
+  garantiaTexto?: string | null;
+  ivaModo?: CotizacionIvaModo;
+  porcentajeIva?: number | string;
+  impuesto?: number | string;
   observaciones?: string | null;
   subtotal: number | string;
   descuento: number | string;
@@ -85,6 +95,13 @@ export interface CreateCotizacionPayload {
   observaciones?: string;
   descuento?: number;
   estado?: CotizacionEstado;
+  tipoDocumento?: CotizacionTipoDocumento;
+  validezDias?: number;
+  formaPago?: string;
+  tiempoEjecucion?: string;
+  garantiaTexto?: string;
+  ivaModo?: CotizacionIvaModo;
+  porcentajeIva?: number;
   detalles: CreateCotizacionDetallePayload[];
 }
 
@@ -93,6 +110,13 @@ export interface UpdateCotizacionPayload {
   observaciones?: string;
   descuento?: number;
   estado?: CotizacionEstado;
+  tipoDocumento?: CotizacionTipoDocumento;
+  validezDias?: number;
+  formaPago?: string;
+  tiempoEjecucion?: string;
+  garantiaTexto?: string;
+  ivaModo?: CotizacionIvaModo;
+  porcentajeIva?: number;
   detalles?: CreateCotizacionDetallePayload[];
 }
 

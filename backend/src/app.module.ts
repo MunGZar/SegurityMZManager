@@ -12,6 +12,8 @@ import { ProductosModule } from './modules/productos/infrastructure/productos.mo
 import { CotizacionesModule } from './modules/cotizaciones/infrastructure/cotizaciones.module';
 import { OrdenesTrabajoModule } from './modules/ordenes-trabajo/infrastructure/ordenes-trabajo.module';
 import { DashboardModule } from './modules/dashboard/infrastructure/dashboard.module';
+import { EmpresaModule } from './modules/empresa/infrastructure/empresa.module';
+import { UploadsModule } from './modules/uploads/infrastructure/uploads.module';
 
 @Module({
   imports: [
@@ -28,6 +30,8 @@ import { DashboardModule } from './modules/dashboard/infrastructure/dashboard.mo
     CotizacionesModule,
     OrdenesTrabajoModule,
     DashboardModule,
+    EmpresaModule,
+    UploadsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

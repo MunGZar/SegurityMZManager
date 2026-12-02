@@ -75,6 +75,7 @@ export class PrismaCotizacionesRepository implements ICotizacionesRepository {
     data: CreateCotizacionDto & {
       folio: string;
       subtotal: number;
+      impuesto: number;
       total: number;
     },
   ): Promise<CotizacionConDetalles> {
@@ -83,8 +84,16 @@ export class PrismaCotizacionesRepository implements ICotizacionesRepository {
       observaciones,
       descuento,
       estado,
+      tipoDocumento,
+      validezDias,
+      formaPago,
+      tiempoEjecucion,
+      garantiaTexto,
+      ivaModo,
+      porcentajeIva,
       folio,
       subtotal,
+      impuesto,
       total,
       detalles,
     } = data;
@@ -96,8 +105,16 @@ export class PrismaCotizacionesRepository implements ICotizacionesRepository {
         observaciones,
         descuento: descuento || 0,
         subtotal,
+        impuesto: impuesto || 0,
         total,
         estado: estado || CotizacionEstado.BORRADOR,
+        ...(tipoDocumento && { tipoDocumento }),
+        ...(validezDias !== undefined && { validezDias }),
+        ...(formaPago !== undefined && { formaPago }),
+        ...(tiempoEjecucion !== undefined && { tiempoEjecucion }),
+        ...(garantiaTexto !== undefined && { garantiaTexto }),
+        ...(ivaModo && { ivaModo }),
+        ...(porcentajeIva !== undefined && { porcentajeIva }),
         detalles: {
           create: detalles.map((d, index) => ({
             productoId: d.productoId || null,
@@ -195,14 +212,26 @@ export class PrismaCotizacionesRepository implements ICotizacionesRepository {
 
   async update(
     id: string,
-    data: UpdateCotizacionDto & { subtotal?: number; total?: number },
+    data: UpdateCotizacionDto & {
+      subtotal?: number;
+      impuesto?: number;
+      total?: number;
+    },
   ): Promise<CotizacionConDetalles> {
     const {
       clienteId,
       observaciones,
       descuento,
       estado,
+      tipoDocumento,
+      validezDias,
+      formaPago,
+      tiempoEjecucion,
+      garantiaTexto,
+      ivaModo,
+      porcentajeIva,
       subtotal,
+      impuesto,
       total,
       detalles,
     } = data;
@@ -221,7 +250,15 @@ export class PrismaCotizacionesRepository implements ICotizacionesRepository {
         ...(observaciones !== undefined && { observaciones }),
         ...(descuento !== undefined && { descuento }),
         ...(estado && { estado }),
+        ...(tipoDocumento && { tipoDocumento }),
+        ...(validezDias !== undefined && { validezDias }),
+        ...(formaPago !== undefined && { formaPago }),
+        ...(tiempoEjecucion !== undefined && { tiempoEjecucion }),
+        ...(garantiaTexto !== undefined && { garantiaTexto }),
+        ...(ivaModo && { ivaModo }),
+        ...(porcentajeIva !== undefined && { porcentajeIva }),
         ...(subtotal !== undefined && { subtotal }),
+        ...(impuesto !== undefined && { impuesto }),
         ...(total !== undefined && { total }),
         ...(detalles && {
           detalles: {

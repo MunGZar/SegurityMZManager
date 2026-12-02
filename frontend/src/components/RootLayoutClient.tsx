@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { Menu, Search, ChevronRight } from 'lucide-react';
 import { Sidebar } from '@/components/Sidebar';
 import { AuthProvider } from '@/context/AuthContext';
+import { EmpresaProvider } from '@/context/EmpresaContext';
 import { AuthGuard } from '@/components/AuthGuard';
 import { CommandPalette } from '@/components/shared/CommandPalette';
 import { Toaster } from 'sonner';
@@ -21,6 +22,7 @@ const ROUTE_LABELS: Record<string, string> = {
   nueva: 'Nueva Cotización',
   editar: 'Editar',
   'ordenes-trabajo': 'Órdenes de Trabajo',
+  configuracion: 'Configuración',
 };
 
 export function RootLayoutClient({ children }: { children: React.ReactNode }) {
@@ -89,7 +91,8 @@ export function RootLayoutClient({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthProvider>
-      <Toaster richColors theme="dark" closeButton position="top-right" />
+      <EmpresaProvider>
+        <Toaster richColors theme="dark" closeButton position="top-right" />
       {isLoginPage ? (
         <div className="min-h-screen w-full bg-zinc-950 text-zinc-100">
           {children}
@@ -165,6 +168,7 @@ export function RootLayoutClient({ children }: { children: React.ReactNode }) {
           </div>
         </AuthGuard>
       )}
+      </EmpresaProvider>
     </AuthProvider>
   );
 }

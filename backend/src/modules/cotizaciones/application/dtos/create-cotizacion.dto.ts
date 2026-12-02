@@ -4,13 +4,20 @@ import {
   IsString,
   IsOptional,
   IsNumber,
+  IsInt,
   Min,
+  Max,
   IsArray,
   ValidateNested,
   IsEnum,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { CotizacionDetalleTipo, CotizacionEstado } from '@prisma/client';
+import {
+  CotizacionDetalleTipo,
+  CotizacionEstado,
+  CotizacionIvaModo,
+  CotizacionTipoDocumento,
+} from '@prisma/client';
 
 export class CreateCotizacionDetalleDto {
   @ApiPropertyOptional({
@@ -86,6 +93,53 @@ export class CreateCotizacionDto {
   @IsEnum(CotizacionEstado)
   @IsOptional()
   estado?: CotizacionEstado = CotizacionEstado.BORRADOR;
+
+  @ApiPropertyOptional({
+    enum: CotizacionTipoDocumento,
+    default: CotizacionTipoDocumento.COTIZACION,
+  })
+  @IsEnum(CotizacionTipoDocumento)
+  @IsOptional()
+  tipoDocumento?: CotizacionTipoDocumento = CotizacionTipoDocumento.COTIZACION;
+
+  @ApiPropertyOptional({ default: 15 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(365)
+  @IsOptional()
+  validezDias?: number = 15;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  formaPago?: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  tiempoEjecucion?: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  garantiaTexto?: string;
+
+  @ApiPropertyOptional({
+    enum: CotizacionIvaModo,
+    default: CotizacionIvaModo.INCLUIDO,
+  })
+  @IsEnum(CotizacionIvaModo)
+  @IsOptional()
+  ivaModo?: CotizacionIvaModo = CotizacionIvaModo.INCLUIDO;
+
+  @ApiPropertyOptional({ default: 0 })
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  @IsOptional()
+  porcentajeIva?: number = 0;
 
   @ApiProperty({
     type: [CreateCotizacionDetalleDto],

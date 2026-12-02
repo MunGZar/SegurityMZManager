@@ -11,17 +11,28 @@ export function getErrorMessage(err: unknown, fallback = 'Ha ocurrido un error i
   return fallback;
 }
 
-const DEFAULT_LOCALE = process.env.NEXT_PUBLIC_LOCALE || 'es-CL';
-const DEFAULT_CURRENCY = process.env.NEXT_PUBLIC_CURRENCY || 'CLP';
+let activeLocale = process.env.NEXT_PUBLIC_LOCALE || 'es-CO';
+let activeCurrency = process.env.NEXT_PUBLIC_CURRENCY || 'COP';
 
-export function formatCurrency(amount: number | string | null | undefined): string {
+export function setCurrencyPreferences(locale?: string | null, currency?: string | null) {
+  if (locale) activeLocale = locale;
+  if (currency) activeCurrency = currency;
+}
+
+export function formatCurrency(
+  amount: number | string | null | undefined,
+  overrideLocale?: string,
+  overrideCurrency?: string
+): string {
   const num = Number(amount ?? 0);
   if (isNaN(num)) return '$0';
-  return new Intl.NumberFormat(DEFAULT_LOCALE, {
+  const loc = overrideLocale || activeLocale;
+  const cur = overrideCurrency || activeCurrency;
+  return new Intl.NumberFormat(loc, {
     style: 'currency',
-    currency: DEFAULT_CURRENCY,
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
+    currency: cur,
+    minimumFractionDigits: cur === 'USD' || cur === 'EUR' ? 2 : 0,
+    maximumFractionDigits: cur === 'USD' || cur === 'EUR' ? 2 : 0,
   }).format(num);
 }
 
@@ -37,14 +48,14 @@ export function formatDate(dateInput?: string | Date | null, withTime = false): 
     ...(withTime && { hour: '2-digit', minute: '2-digit' }),
   };
 
-  return date.toLocaleDateString(DEFAULT_LOCALE, options);
+  return date.toLocaleDateString(activeLocale, options);
 }
 
 export function formatLongDate(dateInput?: string | Date | null): string {
   if (!dateInput) return 'Por coordinar';
   const date = new Date(dateInput);
   if (isNaN(date.getTime())) return 'Por coordinar';
-  return date.toLocaleDateString(DEFAULT_LOCALE, {
+  return date.toLocaleDateString(activeLocale, {
     day: '2-digit',
     month: 'long',
     year: 'numeric',

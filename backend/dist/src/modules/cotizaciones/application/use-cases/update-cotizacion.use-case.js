@@ -11,6 +11,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.UpdateCotizacionUseCase = void 0;
 const common_1 = require("@nestjs/common");
+const client_1 = require("@prisma/client");
 const cotizaciones_repository_interface_1 = require("../../domain/cotizaciones.repository.interface");
 let UpdateCotizacionUseCase = class UpdateCotizacionUseCase {
     cotizacionesRepository;
@@ -38,10 +39,24 @@ let UpdateCotizacionUseCase = class UpdateCotizacionUseCase {
                 };
             });
         }
-        const total = Math.max(0, subtotal - descuento);
+        const ivaModo = dto.ivaModo ?? existing.ivaModo;
+        const rawPorcentaje = dto.porcentajeIva !== undefined
+            ? dto.porcentajeIva
+            : Number(existing.porcentajeIva);
+        const porcentajeIva = ivaModo === client_1.CotizacionIvaModo.DISCRIMINADO
+            ? Math.max(0, rawPorcentaje)
+            : 0;
+        const base = Math.max(0, subtotal - descuento);
+        const impuesto = ivaModo === client_1.CotizacionIvaModo.DISCRIMINADO
+            ? Math.round(base * (porcentajeIva / 100) * 100) / 100
+            : 0;
+        const total = base + impuesto;
         return this.cotizacionesRepository.update(id, {
             ...dto,
+            ivaModo,
+            porcentajeIva,
             subtotal,
+            impuesto,
             total,
         });
     }

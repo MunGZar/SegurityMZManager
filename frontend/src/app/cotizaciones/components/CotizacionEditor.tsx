@@ -26,6 +26,8 @@ import {
   CotizacionEstado,
   cotizacionesService,
 } from '@/services/cotizaciones.service';
+import { CotizacionIvaModo, CotizacionTipoDocumento } from '@/services/empresa.service';
+import { useEmpresa } from '@/context/EmpresaContext';
 import { formatCurrency, getErrorMessage } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -49,15 +51,36 @@ export interface CotizacionEditorProps {
 
 export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEditorProps) {
   const router = useRouter();
+  const { empresa } = useEmpresa();
   const isEditing = Boolean(initialData);
 
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [productos, setProductos] = useState<Producto[]>([]);
   const [catalogLoading, setCatalogLoading] = useState(true);
 
-  // Form state
   const [clienteId, setClienteId] = useState(initialData?.clienteId || defaultClienteId || '');
   const [estado, setEstado] = useState<CotizacionEstado>(initialData?.estado || 'BORRADOR');
+  const [tipoDocumento, setTipoDocumento] = useState<CotizacionTipoDocumento>(
+    initialData?.tipoDocumento || 'COTIZACION'
+  );
+  const [validezDias, setValidezDias] = useState<number>(
+    initialData?.validezDias ?? empresa.validezDiasDefault ?? 15
+  );
+  const [formaPago, setFormaPago] = useState<string>(
+    initialData?.formaPago ?? empresa.formaPagoDefault ?? '50% al aprobar la cotización / 50% al entregar.'
+  );
+  const [tiempoEjecucion, setTiempoEjecucion] = useState<string>(
+    initialData?.tiempoEjecucion ?? empresa.tiempoEjecucionDefault ?? '2 a 3 días hábiles tras aprobación.'
+  );
+  const [garantiaTexto, setGarantiaTexto] = useState<string>(
+    initialData?.garantiaTexto ?? empresa.garantiaDefault ?? '12 meses de garantía directa por defectos de fábrica e instalación.'
+  );
+  const [ivaModo, setIvaModo] = useState<CotizacionIvaModo>(
+    initialData?.ivaModo ?? empresa.ivaModoDefault ?? 'INCLUIDO'
+  );
+  const [porcentajeIva, setPorcentajeIva] = useState<number>(
+    initialData ? Number(initialData.porcentajeIva ?? 0) : Number(empresa.porcentajeIvaDefault ?? 19)
+  );
   const [observaciones, setObservaciones] = useState(initialData?.observaciones || '');
   const [descuento, setDescuento] = useState<number>(
     initialData ? Number(initialData.descuento) || 0 : 0
@@ -144,11 +167,28 @@ export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEd
     });
   }, [productos, catalogSearch]);
 
-  const subtotal = useMemo(
-    () => items.reduce((acc, curr) => acc + curr.cantidad * curr.precioUnit, 0),
-    [items]
-  );
-  const total = Math.max(0, subtotal - (Number(descuento) || 0));
+  const { totalProductos, totalServicios, subtotal, impuesto, total } = useMemo(() => {
+    let prodSum = 0;
+    let servSum = 0;
+    for (const item of items) {
+      const line = item.cantidad * item.precioUnit;
+      if (item.tipo === 'PRODUCTO') prodSum += line;
+      else servSum += line;
+    }
+    const sub = prodSum + servSum;
+    const base = Math.max(0, sub - (Number(descuento) || 0));
+    const tax =
+      ivaModo === 'DISCRIMINADO'
+        ? Math.round(base * ((Number(porcentajeIva) || 0) / 100) * 100) / 100
+        : 0;
+    return {
+      totalProductos: prodSum,
+      totalServicios: servSum,
+      subtotal: sub,
+      impuesto: tax,
+      total: base + tax,
+    };
+  }, [items, descuento, ivaModo, porcentajeIva]);
 
   const handleAddProducto = (prod: Producto) => {
     setItems((prev) => {
@@ -282,6 +322,13 @@ export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEd
         observaciones: observaciones.trim() || undefined,
         descuento: Number(descuento) || 0,
         estado,
+        tipoDocumento,
+        validezDias: Number(validezDias) || 15,
+        formaPago: formaPago.trim() || undefined,
+        tiempoEjecucion: tiempoEjecucion.trim() || undefined,
+        garantiaTexto: garantiaTexto.trim() || undefined,
+        ivaModo,
+        porcentajeIva: ivaModo === 'DISCRIMINADO' ? Number(porcentajeIva) || 0 : 0,
         detalles: items.map((item, idx) => ({
           ...item,
           orden: idx,
@@ -309,7 +356,7 @@ export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEd
       <PageHeader
         icon={FileText}
         title={isEditing ? `Editar Cotización #${initialData?.folio}` : 'Nueva Cotización'}
-        description="Selecciona un cliente, agrega equipos del catálogo o servicios de instalación y revisa el total en tiempo real."
+        description="Selecciona un cliente, agrega equipos del catálogo o servicios de instalación y define condiciones comerciales."
         actions={
           <Link
             href={isEditing && initialData ? `/cotizaciones/${initialData.id}` : '/cotizaciones'}
@@ -324,12 +371,12 @@ export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEd
       <form onSubmit={handleSubmit} className="grid gap-6 lg:grid-cols-12 items-start">
         {/* Left Main Area (8 cols) */}
         <div className="lg:col-span-8 space-y-6">
-          {/* Cliente & Estado */}
+          {/* Cliente, Tipo Documento & Estado */}
           <section className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-5 space-y-4">
             <h2 className="text-sm font-semibold text-zinc-100">Datos del Documento</h2>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="sm:col-span-2 space-y-1.5">
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
+              <div className="sm:col-span-6 space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-medium text-zinc-300">
                     Cliente <span className="text-red-400">*</span>
@@ -357,8 +404,21 @@ export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEd
                 {errors.clienteId && <p className="text-xs text-red-400">{errors.clienteId}</p>}
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-zinc-300">Estado inicial</label>
+              <div className="sm:col-span-3 space-y-1.5">
+                <label className="text-xs font-medium text-zinc-300">Tipo de Documento</label>
+                <select
+                  value={tipoDocumento}
+                  onChange={(e) => setTipoDocumento(e.target.value as CotizacionTipoDocumento)}
+                  className="h-9 w-full rounded-lg border border-zinc-800 bg-zinc-950/80 px-3 text-sm text-zinc-100 focus:border-blue-500 focus:outline-none"
+                >
+                  <option value="COTIZACION">Cotización</option>
+                  <option value="PROFORMA">Proforma</option>
+                  <option value="CUENTA_COBRO">Cuenta de Cobro</option>
+                </select>
+              </div>
+
+              <div className="sm:col-span-3 space-y-1.5">
+                <label className="text-xs font-medium text-zinc-300">Estado</label>
                 <select
                   value={estado}
                   onChange={(e) => setEstado(e.target.value as CotizacionEstado)}
@@ -549,18 +609,59 @@ export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEd
             </div>
           </section>
 
-          {/* Observaciones */}
-          <section className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-5 space-y-2">
-            <label className="text-xs font-medium text-zinc-300">
-              Observaciones y condiciones comerciales
-            </label>
-            <Textarea
-              rows={3}
-              value={observaciones}
-              onChange={(e) => setObservaciones(e.target.value)}
-              placeholder="Ej: Incluye configuración de app móvil, garantía de 12 meses, tiempo estimado de instalación..."
-              className="bg-zinc-950/80 border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-600"
-            />
+          {/* Condiciones Comerciales y Observaciones */}
+          <section className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-5 space-y-4">
+            <h2 className="text-sm font-semibold text-zinc-100">Condiciones y Observaciones del PDF</h2>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-zinc-300">Validez (Días)</label>
+                <Input
+                  type="number"
+                  min={1}
+                  max={365}
+                  value={validezDias}
+                  onChange={(e) => setValidezDias(Math.max(1, Number(e.target.value) || 15))}
+                  className="h-9 bg-zinc-950/80 border-zinc-800 text-xs font-mono text-zinc-100"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-zinc-300">Forma de Pago</label>
+                <Input
+                  value={formaPago}
+                  onChange={(e) => setFormaPago(e.target.value)}
+                  className="h-9 bg-zinc-950/80 border-zinc-800 text-xs text-zinc-100"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-zinc-300">Tiempo de Ejecución</label>
+                <Input
+                  value={tiempoEjecucion}
+                  onChange={(e) => setTiempoEjecucion(e.target.value)}
+                  className="h-9 bg-zinc-950/80 border-zinc-800 text-xs text-zinc-100"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-zinc-300">Garantía</label>
+              <Input
+                value={garantiaTexto}
+                onChange={(e) => setGarantiaTexto(e.target.value)}
+                className="h-9 bg-zinc-950/80 border-zinc-800 text-xs text-zinc-100"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-zinc-300">Observaciones y Alcance Técnico</label>
+              <Textarea
+                rows={3}
+                value={observaciones}
+                onChange={(e) => setObservaciones(e.target.value)}
+                placeholder="Ej: Incluye configuración de app móvil, ductería vista, pruebas de grabación..."
+                className="bg-zinc-950/80 border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-600"
+              />
+            </div>
           </section>
         </div>
 
@@ -631,21 +732,34 @@ export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEd
             </div>
           </section>
 
-          {/* Financial Summary & Save */}
+          {/* Financial Summary & IVA & Save */}
           <section className="rounded-xl border border-zinc-800/80 bg-zinc-900/60 p-5 space-y-4">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-              Resumen Económico
+              Resumen Económico e Impuestos
             </h2>
 
-            <div className="space-y-2.5 text-sm">
-              <div className="flex items-center justify-between text-zinc-400">
+            <div className="space-y-2.5 text-xs">
+              {totalProductos > 0 && totalServicios > 0 && (
+                <div className="rounded-lg border border-zinc-800/80 bg-zinc-950/60 p-2.5 space-y-1 text-[11px] text-zinc-400">
+                  <div className="flex justify-between">
+                    <span>Equipos / Hardware:</span>
+                    <span className="font-mono text-zinc-200 tabular-nums">{formatCurrency(totalProductos)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Instalación / Servicios:</span>
+                    <span className="font-mono text-zinc-200 tabular-nums">{formatCurrency(totalServicios)}</span>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex items-center justify-between text-zinc-400 text-sm">
                 <span>Subtotal neto</span>
                 <span className="font-mono font-medium text-zinc-200 tabular-nums">
                   {formatCurrency(subtotal)}
                 </span>
               </div>
 
-              <div className="flex items-center justify-between gap-3 text-zinc-400">
+              <div className="flex items-center justify-between gap-3 text-zinc-400 text-sm">
                 <span>Descuento ($)</span>
                 <Input
                   type="number"
@@ -656,15 +770,50 @@ export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEd
                 />
               </div>
 
+              <div className="space-y-2 pt-1 border-t border-zinc-800/70">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs text-zinc-400">IVA</span>
+                  <select
+                    value={ivaModo}
+                    onChange={(e) => setIvaModo(e.target.value as CotizacionIvaModo)}
+                    className="h-8 rounded-md border border-zinc-800 bg-zinc-950/90 px-2 text-xs text-zinc-200 focus:border-blue-500 focus:outline-none"
+                  >
+                    <option value="INCLUIDO">IVA Incluido</option>
+                    <option value="DISCRIMINADO">Discriminar (+ %)</option>
+                    <option value="EXENTO">Exento / No aplica</option>
+                  </select>
+                </div>
+
+                {ivaModo === 'DISCRIMINADO' && (
+                  <div className="flex items-center justify-between gap-2 text-zinc-400">
+                    <span className="text-xs">Tarifa IVA (%)</span>
+                    <div className="flex items-center gap-2">
+                      <Input
+                        type="number"
+                        min={0}
+                        max={100}
+                        step="0.5"
+                        value={porcentajeIva}
+                        onChange={(e) => setPorcentajeIva(Math.max(0, Number(e.target.value) || 0))}
+                        className="h-7 w-20 bg-zinc-950/90 border-zinc-800 text-right font-mono text-xs text-zinc-100"
+                      />
+                      <span className="font-mono text-xs text-zinc-200 tabular-nums">
+                        {formatCurrency(impuesto)}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               <div className="border-t border-zinc-800 pt-3 flex items-baseline justify-between">
-                <span className="text-sm font-semibold text-zinc-100">Total Cotización</span>
+                <span className="text-sm font-semibold text-zinc-100">Total Documento</span>
                 <span className="font-mono text-xl font-bold text-emerald-400 tabular-nums">
                   {formatCurrency(total)}
                 </span>
               </div>
             </div>
 
-            <div className="pt-2 space-y-2">
+            <div className="pt-2">
               <Button
                 type="submit"
                 disabled={submitting}

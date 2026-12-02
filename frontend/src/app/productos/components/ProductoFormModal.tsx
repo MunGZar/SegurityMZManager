@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { useForm, useWatch, Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { productoSchema, ProductoFormValues } from '../schemas';
 import { Producto } from '@/services/productos.service';
@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/dialog';
 import { Package, DollarSign, Cpu, FileText } from 'lucide-react';
 import { SearchableSelect } from '@/components/shared/SearchableSelect';
+import { FileUploadDropzone } from '@/components/shared/FileUploadDropzone';
 
 interface ProductoFormModalProps {
   open: boolean;
@@ -50,7 +51,7 @@ export function ProductoFormModal({
     setValue,
     formState: { errors },
   } = useForm<ProductoFormValues>({
-    resolver: zodResolver(productoSchema) as any,
+    resolver: zodResolver(productoSchema) as unknown as Resolver<ProductoFormValues>,
     defaultValues: {
       codigoInterno: '',
       nombre: '',
@@ -80,6 +81,7 @@ export function ProductoFormModal({
   const watchMarcaId = useWatch({ control, name: 'marcaId' }) || '';
   const watchCategoriaId = useWatch({ control, name: 'categoriaId' }) || '';
   const watchProveedorId = useWatch({ control, name: 'proveedorId' }) || '';
+  const watchImagenUrl = useWatch({ control, name: 'imagenUrl' }) || '';
 
   // Dynamic live calculation of Precio de Venta
   const calculatedPrecioVenta = Number(
@@ -88,7 +90,6 @@ export function ProductoFormModal({
 
   useEffect(() => {
     if (open) {
-      setActiveTab('general');
       if (initialData) {
         reset({
           codigoInterno: initialData.codigoInterno,
@@ -149,7 +150,13 @@ export function ProductoFormModal({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) setActiveTab('general');
+        onOpenChange(nextOpen);
+      }}
+    >
       <DialogContent className="sm:max-w-[700px] border-zinc-800 bg-zinc-900 text-zinc-100 max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-white text-lg flex items-center gap-2">
@@ -294,12 +301,21 @@ export function ProductoFormModal({
                 </div>
               </div>
 
-              <div>
-                <label className="text-xs font-semibold text-zinc-300 block mb-1">URL de Imagen Principal</label>
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-zinc-300 block">Imagen del Producto</label>
+                <FileUploadDropzone
+                  folder="productos"
+                  value={watchImagenUrl}
+                  accept="image/jpeg,image/png,image/webp"
+                  helperText="JPG, PNG o WEBP · Máx. 8 MB"
+                  compact
+                  onUploaded={(url) => setValue('imagenUrl', url, { shouldDirty: true })}
+                  onClear={() => setValue('imagenUrl', '', { shouldDirty: true })}
+                />
                 <Input
                   {...register('imagenUrl')}
-                  placeholder="https://ejemplo.com/imagen-camara.jpg"
-                  className="bg-zinc-950/80 border-zinc-800 text-white placeholder:text-zinc-600 focus:border-indigo-500"
+                  placeholder="O pega una URL externa: https://ejemplo.com/imagen-camara.jpg"
+                  className="bg-zinc-950/80 border-zinc-800 text-white text-xs font-mono placeholder:text-zinc-600 focus:border-blue-500"
                 />
               </div>
 

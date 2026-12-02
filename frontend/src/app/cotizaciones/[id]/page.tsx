@@ -4,22 +4,25 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, Copy, Edit2, FileText, Printer, Wrench } from 'lucide-react';
+import { ArrowLeft, Copy, Edit2, FileText, MessageCircle, Printer, Wrench } from 'lucide-react';
 import { toast } from 'sonner';
 import { cotizacionesService, Cotizacion } from '@/services/cotizaciones.service';
 import {
   InvoiceDocument,
   fitDocumentToOnePage,
+  buildWhatsAppQuoteUrl,
   PAGE_MARGIN_MM,
 } from '../components/CotizacionDetailsModal';
 import { CotizacionEstadoBadge, PageHeader, TableLoadingState } from '@/components/shared';
 import { Button } from '@/components/ui/button';
 import { formatCurrency, getErrorMessage } from '@/lib/utils';
 import { useIsMounted } from '@/hooks/useIsMounted';
+import { useEmpresa } from '@/context/EmpresaContext';
 
 export default function CotizacionDetallePage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
+  const { empresa } = useEmpresa();
   const [cotizacion, setCotizacion] = useState<Cotizacion | null>(null);
   const [loading, setLoading] = useState(true);
   const mounted = useIsMounted();
@@ -49,9 +52,16 @@ export default function CotizacionDetallePage() {
 
   useEffect(() => {
     const itemCount = cotizacion?.detalles?.length ?? 0;
-    const handleBeforePrint = () =>
+    const originalTitle = document.title;
+
+    const handleBeforePrint = () => {
+      if (cotizacion) {
+        document.title = `${cotizacion.folio} - ${cotizacion.cliente?.nombre || 'Cliente'}`;
+      }
       fitDocumentToOnePage(printWrapperRef.current, printRef.current, itemCount);
+    };
     const handleAfterPrint = () => {
+      document.title = originalTitle;
       if (printRef.current) {
         printRef.current.style.transform = 'none';
         printRef.current.style.width = '100%';
@@ -66,6 +76,7 @@ export default function CotizacionDetallePage() {
     window.addEventListener('beforeprint', handleBeforePrint);
     window.addEventListener('afterprint', handleAfterPrint);
     return () => {
+      document.title = originalTitle;
       window.removeEventListener('beforeprint', handleBeforePrint);
       window.removeEventListener('afterprint', handleAfterPrint);
     };
@@ -99,19 +110,20 @@ export default function CotizacionDetallePage() {
   }
 
   const formatLong = (dateString: string) =>
-    new Date(dateString).toLocaleDateString('es-CL', {
+    new Date(dateString).toLocaleDateString(empresa.locale || 'es-CO', {
       day: '2-digit',
       month: 'long',
       year: 'numeric',
     });
 
-  const getExpiration = (dateString: string) => {
+  const getExpiration = (dateString: string, validityDays: number) => {
     const d = new Date(dateString);
-    d.setDate(d.getDate() + 15);
+    d.setDate(d.getDate() + validityDays);
     return formatLong(d.toISOString());
   };
 
   const handlePrintPDF = () => {
+    document.title = `${cotizacion.folio} - ${cotizacion.cliente?.nombre || 'Cliente'}`;
     fitDocumentToOnePage(printWrapperRef.current, printRef.current, cotizacion.detalles.length);
     window.print();
   };
@@ -157,6 +169,15 @@ export default function CotizacionDetallePage() {
                 <ArrowLeft className="h-3.5 w-3.5" />
                 Listado
               </Link>
+              <a
+                href={buildWhatsAppQuoteUrl(cotizacion, empresa)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-600/15 px-3 text-xs font-medium text-emerald-300 hover:bg-emerald-600/25"
+              >
+                <MessageCircle className="h-3.5 w-3.5" />
+                WhatsApp
+              </a>
               <Button
                 variant="outline"
                 size="sm"
@@ -206,9 +227,11 @@ export default function CotizacionDetallePage() {
         />
       </div>
 
-      <div className="rounded-xl border border-zinc-800/80 overflow-hidden shadow-xl print:hidden">
+      {/* Vista previa WYSIWYG hoja blanca centrada */}
+      <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/50 p-4 sm:p-8 print:hidden">
         <InvoiceDocument
           cotizacion={cotizacion}
+          empresa={empresa}
           formatCurrency={formatCurrency}
           formatDate={formatLong}
           getExpirationDate={getExpiration}
@@ -222,6 +245,7 @@ export default function CotizacionDetallePage() {
               <InvoiceDocument
                 ref={printRef}
                 cotizacion={cotizacion}
+                empresa={empresa}
                 formatCurrency={formatCurrency}
                 formatDate={formatLong}
                 getExpirationDate={getExpiration}

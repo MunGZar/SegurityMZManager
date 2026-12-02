@@ -14,6 +14,7 @@ import {
   Plus,
   Search,
   ArrowRight,
+  Settings,
 } from 'lucide-react';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
@@ -38,6 +39,7 @@ const COMMANDS: CommandItem[] = [
   { id: 'nav-prov', label: 'Proveedores', group: 'Navegación', href: '/proveedores', keywords: 'distribuidores compras', icon: Truck },
   { id: 'nav-marc', label: 'Marcas', group: 'Navegación', href: '/marcas', keywords: 'dahua hikvision imou fabricantes', icon: Bookmark },
   { id: 'nav-cat', label: 'Categorías', group: 'Navegación', href: '/categorias', keywords: 'clasificacion tipos', icon: Folder },
+  { id: 'nav-conf', label: 'Configuración de Empresa', group: 'Navegación', href: '/configuracion', keywords: 'empresa banco moneda iva pdf logo', icon: Settings },
 ];
 
 export interface CommandPaletteProps {

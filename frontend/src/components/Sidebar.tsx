@@ -19,6 +19,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   X,
+  Settings,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
@@ -59,6 +60,10 @@ const menuGroups: MenuGroup[] = [
       { name: 'Compras', href: '/compras', icon: ShoppingBag, flag: 'comprasModule' },
       { name: 'Finanzas', href: '/finanzas', icon: DollarSign, flag: 'finanzasModule' },
     ],
+  },
+  {
+    label: 'Sistema',
+    items: [{ name: 'Configuración', href: '/configuracion', icon: Settings }],
   },
 ];
 
