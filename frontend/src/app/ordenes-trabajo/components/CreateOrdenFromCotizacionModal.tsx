@@ -1,16 +1,20 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Cotizacion } from '@/services/cotizaciones.service';
 import { CreateOrdenTrabajoPayload, OrdenTrabajoPrioridad } from '@/services/ordenes-trabajo.service';
 import { Modal } from '@/components/shared/Modal';
+import { SearchableSelect } from '@/components/shared/SearchableSelect';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { FileText, Calendar, Clock, Wrench, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Textarea } from '@/components/ui/textarea';
+import { FileText, Calendar, Clock, Wrench, AlertCircle } from 'lucide-react';
+import { formatCurrency } from '@/lib/utils';
 
 interface CreateOrdenFromCotizacionModalProps {
   isOpen: boolean;
   onClose: () => void;
   cotizacionesAprobadas: Cotizacion[];
+  defaultCotizacionId?: string;
   onSubmit: (payload: CreateOrdenTrabajoPayload) => Promise<boolean>;
 }
 
@@ -18,17 +22,35 @@ export function CreateOrdenFromCotizacionModal({
   isOpen,
   onClose,
   cotizacionesAprobadas,
+  defaultCotizacionId,
   onSubmit,
 }: CreateOrdenFromCotizacionModalProps) {
-  const [selectedCotizacionId, setSelectedCotizacionId] = useState('');
+  const [selectedCotizacionId, setSelectedCotizacionId] = useState(defaultCotizacionId || '');
   const [fechaProgramada, setFechaProgramada] = useState('');
   const [horaProgramada, setHoraProgramada] = useState('');
   const [prioridad, setPrioridad] = useState<OrdenTrabajoPrioridad>('MEDIA');
-  const [direccion, setDireccion] = useState('');
+  const [direccion, setDireccion] = useState(() => {
+    if (!defaultCotizacionId) return '';
+    return cotizacionesAprobadas.find((c) => c.id === defaultCotizacionId)?.cliente?.direccion || '';
+  });
   const [observaciones, setObservaciones] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const selectedCotizacion = cotizacionesAprobadas.find((c) => c.id === selectedCotizacionId);
+  const effectiveCotizacionId = selectedCotizacionId || defaultCotizacionId || '';
+  const selectedCotizacion = cotizacionesAprobadas.find((c) => c.id === effectiveCotizacionId);
+  const effectiveDireccion =
+    direccion || (effectiveCotizacionId ? selectedCotizacion?.cliente?.direccion || '' : '');
+
+  const cotizacionOptions = useMemo(
+    () =>
+      cotizacionesAprobadas.map((cot) => ({
+        value: cot.id,
+        label: `#${cot.folio} · ${cot.cliente?.nombre || 'Cliente'}`,
+        sublabel: `${formatCurrency(cot.total)} · ${cot.detalles?.length || 0} ítem(s)`,
+        keywords: `${cot.cliente?.identificacion || ''} ${cot.cliente?.direccion || ''}`,
+      })),
+    [cotizacionesAprobadas]
+  );
 
   const handleCotizacionSelect = (id: string) => {
     setSelectedCotizacionId(id);
@@ -40,21 +62,20 @@ export function CreateOrdenFromCotizacionModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedCotizacionId) return;
+    if (!effectiveCotizacionId) return;
 
     setSubmitting(true);
     const ok = await onSubmit({
-      cotizacionId: selectedCotizacionId,
+      cotizacionId: effectiveCotizacionId,
       fechaProgramada: fechaProgramada || undefined,
       horaProgramada: horaProgramada || undefined,
       prioridad,
-      direccion: direccion || undefined,
+      direccion: effectiveDireccion || undefined,
       observaciones: observaciones || undefined,
     });
     setSubmitting(false);
 
     if (ok) {
-      // Reset
       setSelectedCotizacionId('');
       setFechaProgramada('');
       setHoraProgramada('');
@@ -69,98 +90,91 @@ export function CreateOrdenFromCotizacionModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Generar Orden de Trabajo desde Cotización Aprobada"
+      title="Generar Orden de Trabajo"
       maxWidth="max-w-2xl"
     >
       <form onSubmit={handleSubmit} className="space-y-5">
-        {/* Selector de Cotizaciones Aprobadas */}
-        <div className="space-y-2">
-          <Label className="text-xs font-semibold text-zinc-300">
-            Seleccionar Cotización Aprobada <span className="text-red-400">*</span>
+        <div className="space-y-1.5">
+          <Label className="text-xs font-medium text-zinc-300">
+            Cotización Aprobada <span className="text-red-400">*</span>
           </Label>
           {cotizacionesAprobadas.length === 0 ? (
-            <div className="p-4 rounded-lg bg-amber-950/20 border border-amber-500/30 text-amber-300 text-xs flex items-center gap-2">
+            <div className="p-4 rounded-lg bg-amber-950/25 border border-amber-500/30 text-amber-300 text-xs flex items-center gap-2">
               <AlertCircle className="h-4 w-4 shrink-0" />
-              <span>No hay cotizaciones en estado &apos;APROBADA&apos; disponibles para generar órdenes.</span>
+              <span>
+                No hay cotizaciones en estado &apos;APROBADA&apos; disponibles sin orden de trabajo asignada.
+              </span>
             </div>
           ) : (
-            <select
-              value={selectedCotizacionId}
-              onChange={(e) => handleCotizacionSelect(e.target.value)}
-              required
-              className="w-full h-10 px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-md text-sm text-white focus:outline-none focus:border-indigo-500 font-mono"
-            >
-              <option value="">-- Seleccionar Cotización --</option>
-              {cotizacionesAprobadas.map((cot) => (
-                <option key={cot.id} value={cot.id}>
-                  #{cot.folio} - {cot.cliente?.nombre} (${Number(cot.total).toLocaleString('es-CL')})
-                </option>
-              ))}
-            </select>
+            <SearchableSelect
+              options={cotizacionOptions}
+              value={effectiveCotizacionId}
+              onChange={handleCotizacionSelect}
+              placeholder="Buscar cotización aprobada..."
+              searchPlaceholder="Buscar por folio o cliente..."
+            />
           )}
         </div>
 
-        {/* Resumen de la cotización seleccionada */}
         {selectedCotizacion && (
-          <div className="p-4 rounded-xl bg-zinc-900 border border-indigo-500/30 space-y-2">
-            <div className="flex items-center justify-between text-xs font-mono">
-              <span className="text-indigo-400 font-bold flex items-center gap-1.5">
-                <FileText className="h-4 w-4" /> Cotización #{selectedCotizacion.folio}
+          <div className="p-4 rounded-xl bg-zinc-950/70 border border-blue-500/25 space-y-1.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-blue-400 font-mono font-semibold flex items-center gap-1.5">
+                <FileText className="h-3.5 w-3.5" /> #{selectedCotizacion.folio}
               </span>
-              <span className="text-emerald-400 font-bold">
-                Total: ${Number(selectedCotizacion.total).toLocaleString('es-CL')}
+              <span className="font-mono text-emerald-400 font-semibold tabular-nums">
+                Total: {formatCurrency(selectedCotizacion.total)}
               </span>
             </div>
-            <div className="text-xs text-zinc-300">
-              <span className="font-semibold text-white">Cliente:</span> {selectedCotizacion.cliente?.nombre} ({selectedCotizacion.cliente?.identificacion || 'Sin ID'})
+            <div className="text-xs text-zinc-200">
+              <span className="text-zinc-400">Cliente:</span>{' '}
+              <strong className="font-medium">{selectedCotizacion.cliente?.nombre}</strong>
             </div>
             <div className="text-xs text-zinc-400">
-              <span className="font-semibold text-zinc-300">Ítems a instalar:</span> {selectedCotizacion.detalles?.length || 0} productos/servicios registrados
+              {selectedCotizacion.detalles?.length || 0} productos/servicios listos para instalar
             </div>
           </div>
         )}
 
-        {/* Programación e información operativa */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-1.5">
-            <Label className="text-xs text-zinc-300 flex items-center gap-1">
-              <Calendar className="h-3.5 w-3.5 text-indigo-400" /> Fecha Programada
+            <Label className="text-xs text-zinc-300 flex items-center gap-1.5">
+              <Calendar className="h-3.5 w-3.5 text-blue-400" /> Fecha Programada
             </Label>
             <Input
               type="date"
               value={fechaProgramada}
               onChange={(e) => setFechaProgramada(e.target.value)}
-              className="bg-zinc-800 border-zinc-700 text-white font-mono text-xs"
+              className="bg-zinc-950/80 border-zinc-800 text-zinc-100 font-mono text-xs"
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs text-zinc-300 flex items-center gap-1">
-              <Clock className="h-3.5 w-3.5 text-indigo-400" /> Hora Programada
+            <Label className="text-xs text-zinc-300 flex items-center gap-1.5">
+              <Clock className="h-3.5 w-3.5 text-blue-400" /> Hora Programada
             </Label>
             <Input
               type="text"
-              placeholder="ej: 09:30 AM o 14:00"
+              placeholder="Ej: 09:30 AM"
               value={horaProgramada}
               onChange={(e) => setHoraProgramada(e.target.value)}
-              className="bg-zinc-800 border-zinc-700 text-white text-xs font-mono"
+              className="bg-zinc-950/80 border-zinc-800 text-zinc-100 text-xs font-mono"
             />
           </div>
         </div>
 
-        {/* Prioridad y Dirección */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-1.5">
             <Label className="text-xs text-zinc-300">Prioridad Operativa</Label>
             <select
               value={prioridad}
               onChange={(e) => setPrioridad(e.target.value as OrdenTrabajoPrioridad)}
-              className="w-full h-10 px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-md text-sm text-white focus:outline-none focus:border-indigo-500"
+              className="w-full h-9 px-3 bg-zinc-950/80 border border-zinc-800 rounded-lg text-sm text-zinc-100 focus:outline-none focus:border-blue-500"
             >
               <option value="BAJA">Baja</option>
               <option value="MEDIA">Media</option>
               <option value="ALTA">Alta</option>
-              <option value="URGENTE">URGENTE</option>
+              <option value="URGENTE">Urgente</option>
             </select>
           </div>
 
@@ -168,35 +182,33 @@ export function CreateOrdenFromCotizacionModal({
             <Label className="text-xs text-zinc-300">Dirección de Instalación</Label>
             <Input
               type="text"
-              placeholder="Dirección completa del proyecto"
-              value={direccion}
+              placeholder="Dirección del proyecto"
+              value={effectiveDireccion}
               onChange={(e) => setDireccion(e.target.value)}
-              className="bg-zinc-800 border-zinc-700 text-white text-xs"
+              className="bg-zinc-950/80 border-zinc-800 text-zinc-100 text-xs"
             />
           </div>
         </div>
 
-        {/* Observaciones Operativas */}
         <div className="space-y-1.5">
           <Label className="text-xs text-zinc-300">Observaciones Generales</Label>
-          <textarea
+          <Textarea
             rows={3}
-            placeholder="Instrucciones previas, llaves, persona de contacto en sitio..."
+            placeholder="Instrucciones previas, accesos, persona de contacto en sitio..."
             value={observaciones}
             onChange={(e) => setObservaciones(e.target.value)}
-            className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-md text-sm text-white focus:outline-none focus:border-indigo-500"
+            className="bg-zinc-950/80 border-zinc-800 text-sm text-zinc-100"
           />
         </div>
 
-        {/* Action Buttons */}
-        <div className="flex justify-end gap-3 pt-3 border-t border-zinc-800">
+        <div className="flex justify-end gap-2.5 pt-3 border-t border-zinc-800">
           <Button type="button" variant="ghost" onClick={onClose} disabled={submitting} className="cursor-pointer">
             Cancelar
           </Button>
           <Button
             type="submit"
-            disabled={!selectedCotizacionId || submitting}
-            className="bg-indigo-600 hover:bg-indigo-700 text-white font-medium gap-2 cursor-pointer"
+            disabled={!effectiveCotizacionId || submitting}
+            className="bg-blue-600 hover:bg-blue-500 text-white font-medium gap-1.5 cursor-pointer"
           >
             <Wrench className="h-4 w-4" />
             {submitting ? 'Creando Orden...' : 'Generar Orden de Trabajo'}

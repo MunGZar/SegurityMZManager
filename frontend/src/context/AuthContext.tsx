@@ -56,7 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       setAccessToken(res.accessToken);
       setUser(res.user);
-      router.push('/dashboard');
+      router.push('/');
     } catch (error) {
       setAccessToken(null);
       setUser(null);

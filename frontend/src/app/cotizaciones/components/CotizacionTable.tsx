@@ -1,10 +1,24 @@
 import React from 'react';
-import { Eye, Edit2, Trash2, RotateCcw, FileText, Copy, RefreshCw } from 'lucide-react';
-import { Cotizacion, CotizacionEstado } from '@/services/cotizaciones.service';
+import Link from 'next/link';
+import { Eye, Edit2, Trash2, RotateCcw, FileText, Copy, RefreshCw, Wrench } from 'lucide-react';
+import { Cotizacion } from '@/services/cotizaciones.service';
+import { formatCurrency, formatDate } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { StatusBadge } from '@/components/shared/StatusBadge';
-import { TablePagination } from '@/components/shared/TablePagination';
-import { TableEmptyState } from '@/components/shared/TableStates';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import {
+  CotizacionEstadoBadge,
+  TablePagination,
+  TableSortHeader,
+  TableLoadingState,
+  TableEmptyState,
+} from '@/components/shared';
 
 interface CotizacionTableProps {
   cotizaciones: Cotizacion[];
@@ -18,7 +32,6 @@ interface CotizacionTableProps {
   onLimitChange: (limit: number) => void;
   onSort: (field: string) => void;
   onView: (cotizacion: Cotizacion) => void;
-  onEdit: (cotizacion: Cotizacion) => void;
   onChangeEstado: (cotizacion: Cotizacion) => void;
   onDuplicate: (cotizacion: Cotizacion) => void;
   onDelete: (cotizacion: Cotizacion) => void;
@@ -37,215 +50,236 @@ export function CotizacionTable({
   onLimitChange,
   onSort,
   onView,
-  onEdit,
   onChangeEstado,
   onDuplicate,
   onDelete,
   onRestore,
 }: CotizacionTableProps) {
-  const formatCurrency = (amount: number | string) => {
-    return new Intl.NumberFormat('es-CL', {
-      style: 'currency',
-      currency: 'CLP',
-      minimumFractionDigits: 0,
-    }).format(Number(amount));
-  };
+  if (loading) {
+    return <TableLoadingState message="Cargando cotizaciones..." />;
+  }
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('es-CL', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
-  };
+  if (cotizaciones.length === 0) {
+    return (
+      <TableEmptyState
+        icon={FileText}
+        title="No se encontraron cotizaciones"
+        description="No hay propuestas que coincidan con la búsqueda o filtros activos."
+        action={
+          <Link
+            href="/cotizaciones/nueva"
+            className="inline-flex h-8 items-center rounded-lg bg-blue-600 px-3 text-xs font-medium text-white hover:bg-blue-500"
+          >
+            Crear primera cotización
+          </Link>
+        }
+      />
+    );
+  }
 
-  const getEstadoBadge = (estado: CotizacionEstado, isDeleted: boolean) => {
-    if (isDeleted) return <StatusBadge variant="deleted" label="Eliminada" />;
+  const renderActions = (cot: Cotizacion) => {
+    const isDeleted = Boolean(cot.deletedAt);
+    const hasActiveOT = Boolean(cot.ordenTrabajo && !cot.ordenTrabajo.deletedAt);
 
-    switch (estado) {
-      case 'BORRADOR':
-        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-zinc-800 text-zinc-300 border border-zinc-700">Borrador</span>;
-      case 'ENVIADA':
-        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-950/50 text-blue-400 border border-blue-500/30">Enviada</span>;
-      case 'APROBADA':
-        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-950/50 text-emerald-400 border border-emerald-500/30">Aprobada</span>;
-      case 'RECHAZADA':
-        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-950/50 text-red-400 border border-red-500/30">Rechazada</span>;
-      case 'VENCIDA':
-        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-950/50 text-amber-400 border border-amber-500/30">Vencida</span>;
-      default:
-        return <StatusBadge variant="inactive" />;
-    }
+    return (
+      <div className="flex items-center justify-end gap-1">
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => onView(cot)}
+          className="h-8 w-8 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 cursor-pointer"
+          title="Vista previa y PDF"
+        >
+          <Eye className="h-4 w-4" />
+        </Button>
+
+        {!isDeleted ? (
+          <>
+            {cot.estado === 'APROBADA' && !hasActiveOT && (
+              <Link
+                href={`/ordenes-trabajo?cotizacionId=${cot.id}`}
+                title="Generar Orden de Trabajo"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-emerald-400 hover:bg-emerald-500/10 hover:text-emerald-300 transition-colors"
+              >
+                <Wrench className="h-4 w-4" />
+              </Link>
+            )}
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => onChangeEstado(cot)}
+              className="h-8 w-8 text-sky-400 hover:text-sky-300 hover:bg-sky-500/10 cursor-pointer"
+              title="Cambiar estado"
+            >
+              <RefreshCw className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => onDuplicate(cot)}
+              className="h-8 w-8 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 cursor-pointer"
+              title="Duplicar cotización"
+            >
+              <Copy className="h-4 w-4" />
+            </Button>
+            <Link
+              href={`/cotizaciones/${cot.id}/editar`}
+              title="Editar cotización"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-blue-400 hover:bg-blue-500/10 hover:text-blue-300 transition-colors"
+            >
+              <Edit2 className="h-4 w-4" />
+            </Link>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => onDelete(cot)}
+              className="h-8 w-8 text-red-400 hover:text-red-300 hover:bg-red-500/10 cursor-pointer"
+              title="Desactivar"
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          </>
+        ) : (
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => onRestore(cot)}
+            className="h-8 w-8 text-amber-400 hover:text-amber-300 hover:bg-amber-500/10 cursor-pointer"
+            title="Restaurar"
+          >
+            <RotateCcw className="h-4 w-4" />
+          </Button>
+        )}
+      </div>
+    );
   };
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 overflow-hidden shadow-xl backdrop-blur-sm">
+      {/* Mobile Cards */}
+      <div className="grid gap-3 md:hidden">
+        {cotizaciones.map((cot) => {
+          const isDeleted = Boolean(cot.deletedAt);
+          return (
+            <div
+              key={cot.id}
+              className={`rounded-xl border border-zinc-800/80 bg-zinc-900/50 p-4 space-y-3 ${
+                isDeleted ? 'opacity-65' : ''
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <Link
+                    href={`/cotizaciones/${cot.id}`}
+                    className="font-mono text-sm font-semibold text-blue-400 hover:underline"
+                  >
+                    {cot.folio}
+                  </Link>
+                  <p className="font-medium text-zinc-100 mt-0.5">{cot.cliente?.nombre}</p>
+                </div>
+                <CotizacionEstadoBadge estado={cot.estado} isDeleted={isDeleted} />
+              </div>
+
+              <div className="flex items-center justify-between text-xs text-zinc-400 border-t border-zinc-800/70 pt-2.5">
+                <span className="tabular-nums">
+                  {formatDate(cot.fecha)} · {cot.detalles?.length || 0} líneas
+                </span>
+                <span className="font-mono text-sm font-semibold text-emerald-400 tabular-nums">
+                  {formatCurrency(cot.total)}
+                </span>
+              </div>
+
+              <div className="flex justify-end border-t border-zinc-800/70 pt-2">
+                {renderActions(cot)}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Desktop Table */}
+      <div className="hidden md:block rounded-xl border border-zinc-800/80 bg-zinc-900/40 overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm text-zinc-300">
-            <thead className="bg-zinc-900/90 text-xs uppercase tracking-wider text-zinc-400 border-b border-zinc-800 font-semibold">
-              <tr>
-                <th className="py-3.5 px-4 cursor-pointer hover:text-white transition-colors" onClick={() => onSort('folio')}>
-                  Folio {sortBy === 'folio' && (sortOrder === 'asc' ? '↑' : '↓')}
-                </th>
-                <th className="py-3.5 px-4 cursor-pointer hover:text-white transition-colors" onClick={() => onSort('fecha')}>
-                  Fecha {sortBy === 'fecha' && (sortOrder === 'asc' ? '↑' : '↓')}
-                </th>
-                <th className="py-3.5 px-4">Cliente</th>
-                <th className="py-3.5 px-4 text-center">Ítems</th>
-                <th className="py-3.5 px-4 text-right cursor-pointer hover:text-white transition-colors" onClick={() => onSort('total')}>
-                  Total {sortBy === 'total' && (sortOrder === 'asc' ? '↑' : '↓')}
-                </th>
-                <th className="py-3.5 px-4 text-center cursor-pointer hover:text-white transition-colors" onClick={() => onSort('estado')}>
-                  Estado {sortBy === 'estado' && (sortOrder === 'asc' ? '↑' : '↓')}
-                </th>
-                <th className="py-3.5 px-4 text-right">Acciones</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-800/60">
-              {loading ? (
-                Array.from({ length: 5 }).map((_, index) => (
-                  <tr key={index} className="animate-pulse">
-                    <td className="py-4 px-4"><div className="h-4 bg-zinc-800 rounded w-24"></div></td>
-                    <td className="py-4 px-4"><div className="h-4 bg-zinc-800 rounded w-20"></div></td>
-                    <td className="py-4 px-4"><div className="h-4 bg-zinc-800 rounded w-44"></div></td>
-                    <td className="py-4 px-4 text-center"><div className="h-4 bg-zinc-800 rounded w-8 mx-auto"></div></td>
-                    <td className="py-4 px-4 text-right"><div className="h-4 bg-zinc-800 rounded w-24 ml-auto"></div></td>
-                    <td className="py-4 px-4 text-center"><div className="h-5 bg-zinc-800 rounded-full w-20 mx-auto"></div></td>
-                    <td className="py-4 px-4 text-right"><div className="h-8 bg-zinc-800 rounded w-32 ml-auto"></div></td>
-                  </tr>
-                ))
-              ) : cotizaciones.length === 0 ? (
-                <tr>
-                  <td colSpan={7}>
-                    <TableEmptyState
-                      icon={FileText}
-                      title="No se encontraron cotizaciones"
-                      description="No hay registros que coincidan con la búsqueda o filtro seleccionado."
-                    />
-                  </td>
-                </tr>
-              ) : (
-                cotizaciones.map((cot) => {
-                  const isDeleted = Boolean(cot.deletedAt);
-                  return (
-                    <tr
-                      key={cot.id}
-                      className={`hover:bg-zinc-800/30 transition-colors ${
-                        isDeleted ? 'bg-red-950/10 text-zinc-500' : ''
-                      }`}
-                    >
-                      {/* Folio */}
-                      <td className="py-3.5 px-4 font-mono font-bold text-indigo-400">
+          <Table>
+            <TableHeader className="bg-zinc-950/60 border-b border-zinc-800">
+              <TableRow className="border-b border-zinc-800 hover:bg-transparent">
+                <TableSortHeader field="folio" sortBy={sortBy} sortOrder={sortOrder} onSort={onSort}>
+                  Folio
+                </TableSortHeader>
+                <TableSortHeader field="fecha" sortBy={sortBy} sortOrder={sortOrder} onSort={onSort}>
+                  Emisión
+                </TableSortHeader>
+                <TableHead className="text-zinc-400 font-semibold h-10 px-4">Cliente</TableHead>
+                <TableHead className="text-zinc-400 font-semibold h-10 px-4 text-center">Ítems</TableHead>
+                <TableSortHeader
+                  field="total"
+                  sortBy={sortBy}
+                  sortOrder={sortOrder}
+                  onSort={onSort}
+                  className="text-right"
+                >
+                  Total
+                </TableSortHeader>
+                <TableSortHeader
+                  field="estado"
+                  sortBy={sortBy}
+                  sortOrder={sortOrder}
+                  onSort={onSort}
+                  className="text-center"
+                >
+                  Estado
+                </TableSortHeader>
+                <TableHead className="text-zinc-400 font-semibold h-10 px-4 text-right">Acciones</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {cotizaciones.map((cot) => {
+                const isDeleted = Boolean(cot.deletedAt);
+                const hasActiveOT = Boolean(cot.ordenTrabajo && !cot.ordenTrabajo.deletedAt);
+                return (
+                  <TableRow
+                    key={cot.id}
+                    className={`border-b border-zinc-800/60 hover:bg-zinc-800/20 transition-colors ${
+                      isDeleted ? 'bg-red-950/10 opacity-65' : ''
+                    }`}
+                  >
+                    <TableCell className="px-4 py-3.5 font-mono text-xs font-semibold text-blue-400">
+                      <Link href={`/cotizaciones/${cot.id}`} className="hover:underline">
                         {cot.folio}
-                      </td>
-
-                      {/* Fecha */}
-                      <td className="py-3.5 px-4 text-xs text-zinc-400">
-                        {formatDate(cot.fecha)}
-                      </td>
-
-                      {/* Cliente */}
-                      <td className="py-3.5 px-4">
-                        <div className="font-semibold text-white">{cot.cliente?.nombre || 'Cliente N/A'}</div>
-                        {cot.cliente?.identificacion && (
-                          <div className="text-xs text-zinc-400 font-mono">
-                            {cot.cliente.identificacion}
-                          </div>
-                        )}
-                      </td>
-
-                      {/* Cantidad de ítems */}
-                      <td className="py-3.5 px-4 text-center font-mono text-xs text-zinc-300">
-                        {cot.detalles?.length || 0} líneas
-                      </td>
-
-                      {/* Total */}
-                      <td className="py-3.5 px-4 text-right font-bold text-emerald-400 font-mono text-sm">
-                        {formatCurrency(cot.total)}
-                      </td>
-
-                      {/* Estado */}
-                      <td className="py-3.5 px-4 text-center">
-                        {getEstadoBadge(cot.estado, isDeleted)}
-                      </td>
-
-                      {/* Acciones */}
-                      <td className="py-3.5 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => onView(cot)}
-                            className="h-8 w-8 text-zinc-400 hover:text-white hover:bg-zinc-800 cursor-pointer"
-                            title="Ver Ficha y PDF"
-                          >
-                            <Eye className="h-4 w-4" />
-                          </Button>
-
-                          {!isDeleted && (
-                            <>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => onChangeEstado(cot)}
-                                className="h-8 w-8 text-blue-400 hover:text-blue-300 hover:bg-blue-950/40 cursor-pointer"
-                                title="Cambiar Estado"
-                              >
-                                <RefreshCw className="h-4 w-4" />
-                              </Button>
-
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => onDuplicate(cot)}
-                                className="h-8 w-8 text-emerald-400 hover:text-emerald-300 hover:bg-emerald-950/40 cursor-pointer"
-                                title="Duplicar Cotización"
-                              >
-                                <Copy className="h-4 w-4" />
-                              </Button>
-
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => onEdit(cot)}
-                                className="h-8 w-8 text-indigo-400 hover:text-indigo-300 hover:bg-indigo-950/40 cursor-pointer"
-                                title="Editar"
-                              >
-                                <Edit2 className="h-4 w-4" />
-                              </Button>
-
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => onDelete(cot)}
-                                className="h-8 w-8 text-red-400 hover:text-red-300 hover:bg-red-950/40 cursor-pointer"
-                                title="Eliminar (Soft Delete)"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            </>
-                          )}
-
-                          {isDeleted && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => onRestore(cot)}
-                              className="h-8 w-8 text-amber-400 hover:text-amber-300 hover:bg-amber-950/40 cursor-pointer"
-                              title="Restaurar Cotización"
-                            >
-                              <RotateCcw className="h-4 w-4" />
-                            </Button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+                      </Link>
+                      {hasActiveOT && cot.ordenTrabajo && (
+                        <Link
+                          href={`/ordenes-trabajo?search=${encodeURIComponent(cot.ordenTrabajo.folio)}`}
+                          className="mt-1 block text-[10px] font-normal text-zinc-400 hover:text-blue-300"
+                        >
+                          OT: {cot.ordenTrabajo.folio}
+                        </Link>
+                      )}
+                    </TableCell>
+                    <TableCell className="px-4 py-3.5 text-xs text-zinc-400 tabular-nums">
+                      {formatDate(cot.fecha)}
+                    </TableCell>
+                    <TableCell className="px-4 py-3.5">
+                      <p className="font-medium text-zinc-100">{cot.cliente?.nombre || 'N/A'}</p>
+                      {cot.cliente?.identificacion && (
+                        <p className="text-xs text-zinc-500 font-mono">{cot.cliente.identificacion}</p>
+                      )}
+                    </TableCell>
+                    <TableCell className="px-4 py-3.5 text-center text-xs text-zinc-400 tabular-nums">
+                      {cot.detalles?.length || 0}
+                    </TableCell>
+                    <TableCell className="px-4 py-3.5 text-right font-mono font-semibold text-emerald-400 tabular-nums">
+                      {formatCurrency(cot.total)}
+                    </TableCell>
+                    <TableCell className="px-4 py-3.5 text-center">
+                      <CotizacionEstadoBadge estado={cot.estado} isDeleted={isDeleted} />
+                    </TableCell>
+                    <TableCell className="px-4 py-3.5 text-right">{renderActions(cot)}</TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
         </div>
       </div>
 

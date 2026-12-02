@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Wrench, Plus, Search, RefreshCw, Calendar as CalendarIcon, Table as TableIcon, Filter } from 'lucide-react';
+import React, { Suspense, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Wrench, Plus, Calendar as CalendarIcon, Table as TableIcon } from 'lucide-react';
 import { useOrdenesTrabajo } from './hooks/useOrdenesTrabajo';
 import { OrdenesTable } from './components/OrdenesTable';
 import { OrdenesCalendarView } from './components/OrdenesCalendarView';
@@ -13,11 +14,24 @@ import { ChangeEstadoOrdenModal } from './components/ChangeEstadoOrdenModal';
 import { DeleteConfirmModal } from '@/components/DeleteConfirmModal';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { OrdenTrabajo, OrdenTrabajoEstado, OrdenTrabajoPrioridad } from '@/services/ordenes-trabajo.service';
+import { OrdenTrabajoEstado, OrdenTrabajoPrioridad } from '@/services/ordenes-trabajo.service';
+import {
+  FilterToolbar,
+  PageHeader,
+  SearchableSelect,
+  TableLoadingState,
+} from '@/components/shared';
 
-export default function OrdenesTrabajoPage() {
+function OrdenesTrabajoContent() {
+  const searchParams = useSearchParams();
+  const cotizacionIdParam = searchParams.get('cotizacionId') || undefined;
+  const searchParam = searchParams.get('search') || '';
+
+  const [viewMode, setViewMode] = useState<'table' | 'calendar'>('table');
+
   const {
     ordenes,
+    calendarOrdenes,
     total,
     loading,
     search,
@@ -49,43 +63,46 @@ export default function OrdenesTrabajoPage() {
     handleDelete,
     handleRestore,
     refresh,
-  } = useOrdenesTrabajo();
+  } = useOrdenesTrabajo(searchParam, viewMode);
 
-  const [viewMode, setViewMode] = useState<'table' | 'calendar'>('table');
-
-  // Modals state
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(Boolean(cotizacionIdParam));
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
   const [isEvidenciasModalOpen, setIsEvidenciasModalOpen] = useState(false);
   const [isChangeEstadoModalOpen, setIsChangeEstadoModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [selectedOrdenId, setSelectedOrdenId] = useState<string | null>(null);
 
-  const [selectedOrden, setSelectedOrden] = useState<OrdenTrabajo | null>(null);
+  const selectedOrden = useMemo(() => {
+    if (!selectedOrdenId) return null;
+    return (
+      ordenes.find((o) => o.id === selectedOrdenId) ||
+      calendarOrdenes.find((o) => o.id === selectedOrdenId) ||
+      null
+    );
+  }, [selectedOrdenId, ordenes, calendarOrdenes]);
 
-  const handleOpenEdit = (orden: OrdenTrabajo) => {
-    setSelectedOrden(orden);
-    setIsEditModalOpen(true);
-  };
+  const clienteOptions = useMemo(
+    () =>
+      clientes.map((c) => ({
+        value: c.id,
+        label: c.nombre,
+        sublabel: c.identificacion || undefined,
+      })),
+    [clientes]
+  );
 
-  const handleOpenDetails = (orden: OrdenTrabajo) => {
-    setSelectedOrden(orden);
-    setIsDetailsModalOpen(true);
-  };
+  const hasActiveFilters = Boolean(
+    search || selectedEstado || selectedPrioridad || selectedFecha || selectedClienteId || includeDeleted
+  );
 
-  const handleOpenEvidencias = (orden: OrdenTrabajo) => {
-    setSelectedOrden(orden);
-    setIsEvidenciasModalOpen(true);
-  };
-
-  const handleOpenChangeEstado = (orden: OrdenTrabajo) => {
-    setSelectedOrden(orden);
-    setIsChangeEstadoModalOpen(true);
-  };
-
-  const handleOpenDelete = (orden: OrdenTrabajo) => {
-    setSelectedOrden(orden);
-    setIsDeleteModalOpen(true);
+  const clearFilters = () => {
+    setSearch('');
+    setSelectedEstado('');
+    setSelectedPrioridad('');
+    setSelectedFecha('');
+    setSelectedClienteId('');
+    setIncludeDeleted(false);
   };
 
   const confirmDelete = async () => {
@@ -93,7 +110,7 @@ export default function OrdenesTrabajoPage() {
       const ok = await handleDelete(selectedOrden.id);
       if (ok) {
         setIsDeleteModalOpen(false);
-        setSelectedOrden(null);
+        setSelectedOrdenId(null);
       }
       return ok;
     }
@@ -102,178 +119,105 @@ export default function OrdenesTrabajoPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-800 pb-5">
-        <div>
-          <h1 className="text-2xl font-extrabold text-white tracking-tight flex items-center gap-2 font-mono">
-            <Wrench className="h-6 w-6 text-indigo-400" /> ÓRDENES DE TRABAJO
-          </h1>
-          <p className="text-xs text-zinc-400 mt-1">
-            Gestión operativa de instalaciones, agendamiento de técnicos y ficha de evidencias.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {/* View Toggle */}
-          <div className="flex items-center rounded-lg border border-zinc-800 bg-zinc-900 p-1">
-            <button
-              onClick={() => setViewMode('table')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-                viewMode === 'table' ? 'bg-indigo-600 text-white shadow' : 'text-zinc-400 hover:text-white'
-              }`}
-            >
-              <TableIcon className="h-3.5 w-3.5" /> Tabla
-            </button>
-            <button
-              onClick={() => setViewMode('calendar')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-                viewMode === 'calendar' ? 'bg-indigo-600 text-white shadow' : 'text-zinc-400 hover:text-white'
-              }`}
-            >
-              <CalendarIcon className="h-3.5 w-3.5" /> Calendario
-            </button>
-          </div>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => refresh()}
-            className="border-zinc-700 bg-zinc-800 text-zinc-300 hover:text-white cursor-pointer"
-          >
-            <RefreshCw className="h-4 w-4" />
-          </Button>
-
-          <Button
-            onClick={() => setIsCreateModalOpen(true)}
-            className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium gap-2 shadow-lg shadow-indigo-500/20 cursor-pointer"
-          >
-            <Plus className="h-4 w-4" /> Generar Orden desde Cotización
-          </Button>
-        </div>
-      </div>
-
-      {/* Filters Bar */}
-      <div className="p-4 rounded-xl border border-zinc-800 bg-zinc-900/60 space-y-4 backdrop-blur-sm">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          {/* Search */}
-          <div className="relative lg:col-span-2">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-zinc-400" />
-            <Input
-              placeholder="Buscar por folio, cliente, dirección..."
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              className="pl-9 bg-zinc-800 border-zinc-700 text-white text-xs"
-            />
-          </div>
-
-          {/* Estado Selector */}
-          <div>
-            <select
-              value={selectedEstado}
-              onChange={(e) => {
-                setSelectedEstado(e.target.value as OrdenTrabajoEstado | '');
-                setPage(1);
-              }}
-              className="w-full h-9 px-3 bg-zinc-800 border border-zinc-700 rounded-md text-xs text-white focus:outline-none focus:border-indigo-500 font-medium"
-            >
-              <option value="">-- Todos los Estados --</option>
-              <option value="PENDIENTE">Pendiente</option>
-              <option value="PROGRAMADA">Programada</option>
-              <option value="EN_PROCESO">En Proceso</option>
-              <option value="FINALIZADA">Finalizada</option>
-              <option value="CANCELADA">Cancelada</option>
-            </select>
-          </div>
-
-          {/* Prioridad Selector */}
-          <div>
-            <select
-              value={selectedPrioridad}
-              onChange={(e) => {
-                setSelectedPrioridad(e.target.value as OrdenTrabajoPrioridad | '');
-                setPage(1);
-              }}
-              className="w-full h-9 px-3 bg-zinc-800 border border-zinc-700 rounded-md text-xs text-white focus:outline-none focus:border-indigo-500 font-medium"
-            >
-              <option value="">-- Toda Prioridad --</option>
-              <option value="BAJA">Baja</option>
-              <option value="MEDIA">Media</option>
-              <option value="ALTA">Alta</option>
-              <option value="URGENTE">URGENTE</option>
-            </select>
-          </div>
-
-          {/* Fecha Programada Filter */}
-          <div>
-            <Input
-              type="date"
-              value={selectedFecha}
-              onChange={(e) => {
-                setSelectedFecha(e.target.value);
-                setPage(1);
-              }}
-              className="bg-zinc-800 border-zinc-700 text-white text-xs font-mono"
-            />
-          </div>
-        </div>
-
-        {/* Second Row: Cliente & Include Deleted */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-zinc-800/60 text-xs">
-          <div className="flex items-center gap-3">
-            <select
-              value={selectedClienteId}
-              onChange={(e) => {
-                setSelectedClienteId(e.target.value);
-                setPage(1);
-              }}
-              className="h-8 px-3 bg-zinc-800 border border-zinc-700 rounded-md text-xs text-white focus:outline-none focus:border-indigo-500"
-            >
-              <option value="">-- Filtrar por Cliente --</option>
-              {clientes.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nombre}
-                </option>
-              ))}
-            </select>
-
-            {(search || selectedEstado || selectedPrioridad || selectedFecha || selectedClienteId) && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setSearch('');
-                  setSelectedEstado('');
-                  setSelectedPrioridad('');
-                  setSelectedFecha('');
-                  setSelectedClienteId('');
-                  setPage(1);
-                }}
-                className="h-8 text-zinc-400 hover:text-white text-xs cursor-pointer"
+      <PageHeader
+        icon={Wrench}
+        title="Órdenes de Trabajo"
+        description="Programación operativa de instalaciones, fichas técnicas DVR/NVR y registro de evidencias."
+        actions={
+          <>
+            <div className="flex items-center rounded-lg border border-zinc-800 bg-zinc-900 p-0.5">
+              <button
+                type="button"
+                onClick={() => setViewMode('table')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                  viewMode === 'table'
+                    ? 'bg-blue-600 text-white'
+                    : 'text-zinc-400 hover:text-zinc-100'
+                }`}
               >
-                Limpiar filtros
-              </Button>
-            )}
-          </div>
+                <TableIcon className="h-3.5 w-3.5" />
+                Tabla
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('calendar')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                  viewMode === 'calendar'
+                    ? 'bg-blue-600 text-white'
+                    : 'text-zinc-400 hover:text-zinc-100'
+                }`}
+              >
+                <CalendarIcon className="h-3.5 w-3.5" />
+                Calendario
+              </button>
+            </div>
 
-          <label className="flex items-center gap-2 cursor-pointer text-zinc-400 hover:text-zinc-200">
-            <input
-              type="checkbox"
-              checked={includeDeleted}
-              onChange={(e) => {
-                setIncludeDeleted(e.target.checked);
-                setPage(1);
-              }}
-              className="rounded bg-zinc-800 border-zinc-700 text-indigo-600 focus:ring-indigo-500"
-            />
-            <span>Mostrar órdenes eliminadas</span>
-          </label>
+            <Button
+              onClick={() => setIsCreateModalOpen(true)}
+              className="h-9 bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium gap-1.5 cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+              Generar desde Cotización
+            </Button>
+          </>
+        }
+      />
+
+      <FilterToolbar
+        search={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Buscar por folio, cliente o dirección..."
+        includeDeleted={includeDeleted}
+        onIncludeDeletedChange={setIncludeDeleted}
+        deletedLabel="Mostrar eliminadas"
+        onRefresh={refresh}
+        hasActiveFilters={hasActiveFilters}
+        onClearFilters={clearFilters}
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <SearchableSelect
+            options={clienteOptions}
+            value={selectedClienteId}
+            onChange={setSelectedClienteId}
+            placeholder="Todos los clientes"
+            searchPlaceholder="Filtrar por cliente..."
+            allowClear
+          />
+
+          <select
+            value={selectedEstado}
+            onChange={(e) => setSelectedEstado(e.target.value as OrdenTrabajoEstado | '')}
+            className="h-9 w-full px-3 bg-zinc-950/80 border border-zinc-800 rounded-lg text-sm text-zinc-200 focus:outline-none focus:border-blue-500"
+          >
+            <option value="">Todos los estados</option>
+            <option value="PENDIENTE">Pendiente</option>
+            <option value="PROGRAMADA">Programada</option>
+            <option value="EN_PROCESO">En Proceso</option>
+            <option value="FINALIZADA">Finalizada</option>
+            <option value="CANCELADA">Cancelada</option>
+          </select>
+
+          <select
+            value={selectedPrioridad}
+            onChange={(e) => setSelectedPrioridad(e.target.value as OrdenTrabajoPrioridad | '')}
+            className="h-9 w-full px-3 bg-zinc-950/80 border border-zinc-800 rounded-lg text-sm text-zinc-200 focus:outline-none focus:border-blue-500"
+          >
+            <option value="">Toda prioridad</option>
+            <option value="BAJA">Baja</option>
+            <option value="MEDIA">Media</option>
+            <option value="ALTA">Alta</option>
+            <option value="URGENTE">Urgente</option>
+          </select>
+
+          <Input
+            type="date"
+            value={selectedFecha}
+            onChange={(e) => setSelectedFecha(e.target.value)}
+            className="h-9 bg-zinc-950/80 border-zinc-800 text-zinc-200 text-xs font-mono"
+          />
         </div>
-      </div>
+      </FilterToolbar>
 
-      {/* Main Content Area: Table vs Calendar */}
       {viewMode === 'table' ? (
         <OrdenesTable
           ordenes={ordenes}
@@ -284,31 +228,50 @@ export default function OrdenesTrabajoPage() {
           sortOrder={sortOrder}
           loading={loading}
           onPageChange={setPage}
-          onLimitChange={(l) => {
-            setLimit(l);
-            setPage(1);
-          }}
+          onLimitChange={setLimit}
           onSort={toggleSort}
-          onView={handleOpenDetails}
-          onEdit={handleOpenEdit}
-          onChangeEstado={handleOpenChangeEstado}
-          onEvidencias={handleOpenEvidencias}
-          onDelete={handleOpenDelete}
+          onView={(ot) => {
+            setSelectedOrdenId(ot.id);
+            setIsDetailsModalOpen(true);
+          }}
+          onEdit={(ot) => {
+            setSelectedOrdenId(ot.id);
+            setIsEditModalOpen(true);
+          }}
+          onChangeEstado={(ot) => {
+            setSelectedOrdenId(ot.id);
+            setIsChangeEstadoModalOpen(true);
+          }}
+          onEvidencias={(ot) => {
+            setSelectedOrdenId(ot.id);
+            setIsEvidenciasModalOpen(true);
+          }}
+          onDelete={(ot) => {
+            setSelectedOrdenId(ot.id);
+            setIsDeleteModalOpen(true);
+          }}
           onRestore={(ot) => handleRestore(ot.id)}
         />
       ) : (
         <OrdenesCalendarView
-          ordenes={ordenes}
-          onView={handleOpenDetails}
-          onChangeEstado={handleOpenChangeEstado}
+          ordenes={calendarOrdenes}
+          onView={(ot) => {
+            setSelectedOrdenId(ot.id);
+            setIsDetailsModalOpen(true);
+          }}
+          onChangeEstado={(ot) => {
+            setSelectedOrdenId(ot.id);
+            setIsChangeEstadoModalOpen(true);
+          }}
         />
       )}
 
-      {/* Modals */}
       <CreateOrdenFromCotizacionModal
+        key={cotizacionIdParam || 'manual'}
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
         cotizacionesAprobadas={cotizacionesAprobadas}
+        defaultCotizacionId={cotizacionIdParam}
         onSubmit={handleCreate}
       />
 
@@ -316,7 +279,7 @@ export default function OrdenesTrabajoPage() {
         isOpen={isEditModalOpen}
         onClose={() => {
           setIsEditModalOpen(false);
-          setSelectedOrden(null);
+          setSelectedOrdenId(null);
         }}
         orden={selectedOrden}
         onSubmit={handleUpdate}
@@ -326,7 +289,7 @@ export default function OrdenesTrabajoPage() {
         isOpen={isDetailsModalOpen}
         onClose={() => {
           setIsDetailsModalOpen(false);
-          setSelectedOrden(null);
+          setSelectedOrdenId(null);
         }}
         orden={selectedOrden}
       />
@@ -335,7 +298,7 @@ export default function OrdenesTrabajoPage() {
         isOpen={isEvidenciasModalOpen}
         onClose={() => {
           setIsEvidenciasModalOpen(false);
-          setSelectedOrden(null);
+          setSelectedOrdenId(null);
         }}
         orden={selectedOrden}
         onAddEvidencia={handleAddEvidencia}
@@ -346,7 +309,7 @@ export default function OrdenesTrabajoPage() {
         isOpen={isChangeEstadoModalOpen}
         onClose={() => {
           setIsChangeEstadoModalOpen(false);
-          setSelectedOrden(null);
+          setSelectedOrdenId(null);
         }}
         orden={selectedOrden}
         onSubmit={handleChangeEstado}
@@ -356,12 +319,20 @@ export default function OrdenesTrabajoPage() {
         open={isDeleteModalOpen}
         onOpenChange={(open) => {
           setIsDeleteModalOpen(open);
-          if (!open) setSelectedOrden(null);
+          if (!open) setSelectedOrdenId(null);
         }}
         onConfirm={confirmDelete}
-        title="Eliminar Orden de Trabajo"
-        description={`¿Estás seguro de que deseas eliminar lógicamente la orden de trabajo ${selectedOrden?.folio}? Esta acción no eliminará los datos de la cotización.`}
+        title="Desactivar Orden de Trabajo"
+        description={`¿Confirmas desactivar la orden de trabajo ${selectedOrden?.folio}? La cotización asociada permanecerá intacta.`}
       />
     </div>
+  );
+}
+
+export default function OrdenesTrabajoPage() {
+  return (
+    <Suspense fallback={<TableLoadingState message="Cargando órdenes de trabajo..." />}>
+      <OrdenesTrabajoContent />
+    </Suspense>
   );
 }

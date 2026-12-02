@@ -5,6 +5,12 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+export function getErrorMessage(err: unknown, fallback = 'Ha ocurrido un error inesperado'): string {
+  if (err instanceof Error && err.message) return err.message;
+  if (typeof err === 'string' && err) return err;
+  return fallback;
+}
+
 const DEFAULT_LOCALE = process.env.NEXT_PUBLIC_LOCALE || 'es-CL';
 const DEFAULT_CURRENCY = process.env.NEXT_PUBLIC_CURRENCY || 'CLP';
 

@@ -1,5 +1,6 @@
-import React, { useRef, useEffect, useState, forwardRef } from 'react';
+import React, { useRef, useEffect, forwardRef } from 'react';
 import { createPortal } from 'react-dom';
+import Link from 'next/link';
 import {
   Dialog,
   DialogContent,
@@ -20,8 +21,12 @@ import {
   CheckCircle2,
   Clock,
   Sparkles,
+  Wrench,
+  Edit2,
 } from 'lucide-react';
 import { Cotizacion } from '@/services/cotizaciones.service';
+import { formatCurrency as sharedFormatCurrency } from '@/lib/utils';
+import { useIsMounted } from '@/hooks/useIsMounted';
 
 interface CotizacionDetailsModalProps {
   open: boolean;
@@ -32,9 +37,8 @@ interface CotizacionDetailsModalProps {
 // Dimensiones de referencia (en mm) de los tamaños de hoja convencionales.
 // Carta y Oficio comparten el mismo ancho (215.9mm); Oficio es solo más alto.
 // Por eso, si el contenido cabe en una hoja Carta, también cabrá en Oficio.
-const PAGE_MARGIN_MM = 10;
+export const PAGE_MARGIN_MM = 10;
 const LETTER_HEIGHT_MM = 279.4; // 11in
-const LETTER_WIDTH_MM = 215.9; // 8.5in
 const MM_TO_PX = 3.7795275591; // a 96 DPI
 const PRINTABLE_HEIGHT_MM = LETTER_HEIGHT_MM - PAGE_MARGIN_MM * 2; // 259.4mm
 // A partir de este número de ítems, ya no se fuerza una sola hoja: se deja
@@ -69,7 +73,7 @@ const MAX_ITEMS_SINGLE_PAGE = 15;
 // PRIORIDAD 2: si el contenido es más grande que la hoja y el número de
 // ítems está dentro del límite, se reduce todo lo necesario (piso 0.3x)
 // para que SIEMPRE quepa completo en una sola hoja.
-function fitDocumentToOnePage(
+export function fitDocumentToOnePage(
   wrapperEl: HTMLElement | null,
   contentEl: HTMLElement | null,
   itemCount: number
@@ -149,11 +153,23 @@ interface InvoiceDocumentProps {
 // Contenido real de la cotización. Se usa DOS veces: una para la vista previa
 // dentro del modal, y otra dentro del portal de impresión. Así evitamos
 // mantener dos copias del markup por separado.
-const InvoiceDocument = forwardRef<HTMLDivElement, InvoiceDocumentProps>(
+export const InvoiceDocument = forwardRef<HTMLDivElement, InvoiceDocumentProps>(
   function InvoiceDocument({ cotizacion, formatCurrency, formatDate, getExpirationDate }, ref) {
+    const companyRut = process.env.NEXT_PUBLIC_COMPANY_RUT;
+    const companyPhone = process.env.NEXT_PUBLIC_COMPANY_PHONE || '+57 323 231 0187';
+    const companyEmail = process.env.NEXT_PUBLIC_COMPANY_EMAIL || 'giraldojose814@gmail.com';
+    const estadoLabels: Record<string, string> = {
+      BORRADOR: 'Borrador Comercial',
+      ENVIADA: 'Enviada al Cliente',
+      APROBADA: 'Aprobada para Instalación',
+      RECHAZADA: 'Rechazada',
+      VENCIDA: 'Vencida',
+    };
+
     return (
       <div
         ref={ref}
+        id="quotation-pdf-document"
         className="p-5 sm:p-6 print:p-0 bg-zinc-950 text-zinc-100 print:bg-white print:text-slate-900 space-y-3.5 print:space-y-5 leading-snug print:flex print:flex-col print:min-h-[259.4mm]"
       >
         {/* BANNER ENCABEZADO DE LA EMPRESA */}
@@ -177,9 +193,11 @@ const InvoiceDocument = forwardRef<HTMLDivElement, InvoiceDocumentProps>(
                   Seguridad Electrónica, CCTV e Instalaciones Profesionales
                 </p>
                 <div className="flex flex-wrap gap-x-3 text-[10px] text-slate-400 mt-1 font-mono leading-none">
-                  <span className="inline-flex items-center gap-1"><Building2 className="h-3 w-3 text-indigo-400 shrink-0" /> RUT:proximamente...</span>
-                  <span className="inline-flex items-center gap-1"><Phone className="h-3 w-3 text-indigo-400 shrink-0" /> +57 3232310187</span>
-                  <span className="inline-flex items-center gap-1"><Mail className="h-3 w-3 text-indigo-400 shrink-0" />  giraldojose814@gmail.com</span>
+                  {companyRut && (
+                    <span className="inline-flex items-center gap-1"><Building2 className="h-3 w-3 text-indigo-400 shrink-0" /> {companyRut}</span>
+                  )}
+                  <span className="inline-flex items-center gap-1"><Phone className="h-3 w-3 text-indigo-400 shrink-0" /> {companyPhone}</span>
+                  <span className="inline-flex items-center gap-1"><Mail className="h-3 w-3 text-indigo-400 shrink-0" /> {companyEmail}</span>
                 </div>
               </div>
             </div>
@@ -252,8 +270,8 @@ const InvoiceDocument = forwardRef<HTMLDivElement, InvoiceDocumentProps>(
               </p>
               <p className="flex items-center gap-1 leading-tight min-w-0">
                 <span className="text-zinc-500 print:text-slate-500 font-medium text-[10px] shrink-0">Estado:</span>
-                <span className="px-1.5 py-0.5 text-[9px] font-bold rounded bg-emerald-950 text-emerald-400 border border-emerald-500/30 print:bg-emerald-100 print:text-emerald-800 leading-none whitespace-nowrap">
-                  Aprobado para Instalación
+                <span className="px-1.5 py-0.5 text-[9px] font-bold rounded bg-zinc-800 text-zinc-200 border border-zinc-700 print:bg-slate-200 print:text-slate-800 leading-none whitespace-nowrap">
+                  {estadoLabels[cotizacion.estado] || cotizacion.estado}
                 </span>
               </p>
             </div>
@@ -454,11 +472,7 @@ export function CotizacionDetailsModal({
 }: CotizacionDetailsModalProps) {
   const printRef = useRef<HTMLDivElement>(null);
   const printWrapperRef = useRef<HTMLDivElement>(null);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useIsMounted();
 
   useEffect(() => {
     const itemCount = cotizacion?.detalles?.length ?? 0;
@@ -495,13 +509,7 @@ export function CotizacionDetailsModal({
 
   if (!cotizacion) return null;
 
-  const formatCurrency = (amount: number | string) => {
-    return new Intl.NumberFormat('es-CL', {
-      style: 'currency',
-      currency: 'CLP',
-      minimumFractionDigits: 0,
-    }).format(Number(amount));
-  };
+  const formatCurrency = sharedFormatCurrency;
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('es-CL', {
@@ -574,20 +582,40 @@ export function CotizacionDetailsModal({
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="sm:max-w-[850px] border-zinc-800 bg-zinc-950 text-zinc-100 max-h-[90vh] overflow-y-auto p-0 print:hidden">
           {/* Header Modal */}
-          <DialogHeader className="p-3.5 bg-zinc-900 border-b border-zinc-800 flex flex-row items-center justify-between">
+          <DialogHeader className="p-3.5 bg-zinc-900 border-b border-zinc-800 flex flex-row flex-wrap items-center justify-between gap-2">
             <DialogTitle className="text-white text-sm flex items-center gap-2">
-              <FileText className="h-4 w-4 text-indigo-400" />
+              <FileText className="h-4 w-4 text-blue-400" />
               <span>Cotización Comercial #{cotizacion.folio}</span>
             </DialogTitle>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 pr-6">
+              {!cotizacion.deletedAt && (
+                <Link
+                  href={`/cotizaciones/${cotizacion.id}/editar`}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800/80 px-2.5 text-xs font-medium text-zinc-200 hover:bg-zinc-700 transition-colors"
+                >
+                  <Edit2 className="h-3.5 w-3.5" />
+                  Editar
+                </Link>
+              )}
+              {cotizacion.estado === 'APROBADA' &&
+                !(cotizacion.ordenTrabajo && !cotizacion.ordenTrabajo.deletedAt) &&
+                !cotizacion.deletedAt && (
+                  <Link
+                    href={`/ordenes-trabajo?cotizacionId=${cotizacion.id}`}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-600/15 px-2.5 text-xs font-medium text-emerald-300 hover:bg-emerald-600/25 transition-colors"
+                  >
+                    <Wrench className="h-3.5 w-3.5" />
+                    Generar OT
+                  </Link>
+                )}
               <Button
                 variant="default"
                 size="sm"
                 onClick={handlePrintPDF}
-                className="bg-indigo-600 hover:bg-indigo-500 text-white shadow-md text-xs h-8 px-3 gap-1.5 font-semibold cursor-pointer transition-all"
+                className="bg-blue-600 hover:bg-blue-500 text-white shadow-sm text-xs h-8 px-3 gap-1.5 font-medium cursor-pointer transition-all"
               >
                 <Printer className="h-3.5 w-3.5" />
-                Imprimir / Guardar PDF
+                Imprimir / PDF
               </Button>
             </div>
           </DialogHeader>

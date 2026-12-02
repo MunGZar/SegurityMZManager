@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { toast } from 'sonner';
 import {
   ordenesTrabajoService,
@@ -11,14 +11,16 @@ import {
 } from '@/services/ordenes-trabajo.service';
 import { cotizacionesService, Cotizacion } from '@/services/cotizaciones.service';
 import { clientesService, Cliente } from '@/services/clientes.service';
+import { getErrorMessage } from '@/lib/utils';
 
-export function useOrdenesTrabajo() {
+export function useOrdenesTrabajo(initialSearch = '', viewMode: 'table' | 'calendar' = 'table') {
   const [ordenes, setOrdenes] = useState<OrdenTrabajo[]>([]);
+  const [calendarOrdenes, setCalendarOrdenes] = useState<OrdenTrabajo[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  // Filtros y paginación
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(initialSearch);
+  const [debouncedSearch, setDebouncedSearch] = useState(initialSearch);
   const [selectedClienteId, setSelectedClienteId] = useState('');
   const [selectedEstado, setSelectedEstado] = useState<OrdenTrabajoEstado | ''>('');
   const [selectedPrioridad, setSelectedPrioridad] = useState<OrdenTrabajoPrioridad | ''>('');
@@ -29,10 +31,21 @@ export function useOrdenesTrabajo() {
   const [sortBy, setSortBy] = useState('createdAt');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
-  // Catálogos auxiliares
   const [cotizacionesAprobadas, setCotizacionesAprobadas] = useState<Cotizacion[]>([]);
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [catalogsLoading, setCatalogsLoading] = useState(false);
+  const isFirstMount = useRef(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+      if (!isFirstMount.current) {
+        setPage(1);
+      }
+      isFirstMount.current = false;
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   const fetchOrdenes = useCallback(async () => {
     try {
@@ -40,7 +53,7 @@ export function useOrdenesTrabajo() {
       const res = await ordenesTrabajoService.getAll({
         page,
         limit,
-        search: search.trim() || undefined,
+        search: debouncedSearch.trim() || undefined,
         clienteId: selectedClienteId || undefined,
         estado: selectedEstado || undefined,
         prioridad: selectedPrioridad || undefined,
@@ -51,22 +64,76 @@ export function useOrdenesTrabajo() {
       });
       setOrdenes(res.data);
       setTotal(res.total);
-    } catch (err: any) {
-      toast.error(err?.message || 'Error al cargar órdenes de trabajo');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Error al cargar órdenes de trabajo'));
     } finally {
       setLoading(false);
     }
-  }, [page, limit, search, selectedClienteId, selectedEstado, selectedPrioridad, selectedFecha, includeDeleted, sortBy, sortOrder]);
+  }, [
+    page,
+    limit,
+    debouncedSearch,
+    selectedClienteId,
+    selectedEstado,
+    selectedPrioridad,
+    selectedFecha,
+    includeDeleted,
+    sortBy,
+    sortOrder,
+  ]);
+
+  const fetchCalendarOrdenes = useCallback(async () => {
+    if (viewMode !== 'calendar') return;
+    try {
+      const res = await ordenesTrabajoService.getAll({
+        page: 1,
+        limit: 200,
+        search: debouncedSearch.trim() || undefined,
+        clienteId: selectedClienteId || undefined,
+        estado: selectedEstado || undefined,
+        prioridad: selectedPrioridad || undefined,
+        includeDeleted,
+        sortBy: 'fechaProgramada',
+        sortOrder: 'asc',
+      });
+      setCalendarOrdenes(res.data);
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Error al cargar calendario de órdenes'));
+    }
+  }, [
+    viewMode,
+    debouncedSearch,
+    selectedClienteId,
+    selectedEstado,
+    selectedPrioridad,
+    includeDeleted,
+  ]);
 
   const fetchCatalogs = useCallback(async () => {
     try {
       setCatalogsLoading(true);
       const [resCot, resCli] = await Promise.all([
         cotizacionesService.getAll({ estado: 'APROBADA', limit: 100 }),
-        clientesService.getAll({ limit: 100 }),
+        clientesService.getAll({ limit: 100, sortBy: 'nombre', sortOrder: 'asc' }),
       ]);
-      setCotizacionesAprobadas(resCot.data);
-      setClientes(resCli.data);
+
+      let allClientes = [...resCli.data];
+      if (resCli.total > allClientes.length) {
+        const pages = Math.ceil(resCli.total / 100);
+        const extra = await Promise.all(
+          Array.from({ length: pages - 1 }, (_, i) =>
+            clientesService.getAll({ page: i + 2, limit: 100, sortBy: 'nombre', sortOrder: 'asc' })
+          )
+        );
+        for (const r of extra) allClientes = allClientes.concat(r.data);
+      }
+
+      // Solo cotizaciones aprobadas que aún no tienen OT activa
+      const disponibles = resCot.data.filter(
+        (c) => !c.ordenTrabajo || Boolean(c.ordenTrabajo.deletedAt)
+      );
+      setCotizacionesAprobadas(disponibles);
+      setClientes(allClientes);
     } catch (err) {
       console.error('Error al cargar catálogos', err);
     } finally {
@@ -75,16 +142,34 @@ export function useOrdenesTrabajo() {
   }, []);
 
   useEffect(() => {
-    fetchOrdenes();
+    const timer = setTimeout(() => {
+      void fetchOrdenes();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [fetchOrdenes]);
 
   useEffect(() => {
-    fetchCatalogs();
+    const timer = setTimeout(() => {
+      void fetchCalendarOrdenes();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [fetchCalendarOrdenes]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void fetchCatalogs();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [fetchCatalogs]);
+
+  const refreshAll = useCallback(() => {
+    void fetchOrdenes();
+    void fetchCalendarOrdenes();
+  }, [fetchOrdenes, fetchCalendarOrdenes]);
 
   const toggleSort = (field: string) => {
     if (sortBy === field) {
-      setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
+      setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
     } else {
       setSortBy(field);
       setSortOrder('asc');
@@ -96,11 +181,11 @@ export function useOrdenesTrabajo() {
     try {
       const nueva = await ordenesTrabajoService.create(payload);
       toast.success(`Orden de Trabajo ${nueva.folio} creada exitosamente`);
-      fetchOrdenes();
-      fetchCatalogs(); // Refrescar cotizaciones aprobadas
+      refreshAll();
+      void fetchCatalogs();
       return true;
-    } catch (err: any) {
-      toast.error(err?.message || 'Error al generar Orden de Trabajo');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Error al generar Orden de Trabajo'));
       return false;
     }
   };
@@ -109,10 +194,10 @@ export function useOrdenesTrabajo() {
     try {
       await ordenesTrabajoService.update(id, payload);
       toast.success('Orden de Trabajo actualizada');
-      fetchOrdenes();
+      refreshAll();
       return true;
-    } catch (err: any) {
-      toast.error(err?.message || 'Error al actualizar Orden de Trabajo');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Error al actualizar Orden de Trabajo'));
       return false;
     }
   };
@@ -121,10 +206,10 @@ export function useOrdenesTrabajo() {
     try {
       await ordenesTrabajoService.changeEstado(id, estado);
       toast.success(`Estado actualizado a ${estado}`);
-      fetchOrdenes();
+      refreshAll();
       return true;
-    } catch (err: any) {
-      toast.error(err?.message || 'Error al cambiar estado');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Error al cambiar estado'));
       return false;
     }
   };
@@ -133,10 +218,10 @@ export function useOrdenesTrabajo() {
     try {
       await ordenesTrabajoService.addEvidencia(id, payload);
       toast.success('Evidencia técnica registrada');
-      fetchOrdenes();
+      refreshAll();
       return true;
-    } catch (err: any) {
-      toast.error(err?.message || 'Error al registrar evidencia');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Error al registrar evidencia'));
       return false;
     }
   };
@@ -145,10 +230,10 @@ export function useOrdenesTrabajo() {
     try {
       await ordenesTrabajoService.deleteEvidencia(evidenciaId);
       toast.success('Evidencia eliminada');
-      fetchOrdenes();
+      refreshAll();
       return true;
-    } catch (err: any) {
-      toast.error(err?.message || 'Error al eliminar evidencia');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Error al eliminar evidencia'));
       return false;
     }
   };
@@ -156,11 +241,12 @@ export function useOrdenesTrabajo() {
   const handleDelete = async (id: string): Promise<boolean> => {
     try {
       await ordenesTrabajoService.delete(id);
-      toast.success('Orden de trabajo eliminada lógicamente');
-      fetchOrdenes();
+      toast.success('Orden de trabajo desactivada');
+      refreshAll();
+      void fetchCatalogs();
       return true;
-    } catch (err: any) {
-      toast.error(err?.message || 'Error al eliminar orden de trabajo');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Error al eliminar orden de trabajo'));
       return false;
     }
   };
@@ -169,34 +255,54 @@ export function useOrdenesTrabajo() {
     try {
       await ordenesTrabajoService.restore(id);
       toast.success('Orden de trabajo restaurada');
-      fetchOrdenes();
+      refreshAll();
+      void fetchCatalogs();
       return true;
-    } catch (err: any) {
-      toast.error(err?.message || 'Error al restaurar orden de trabajo');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Error al restaurar orden de trabajo'));
       return false;
     }
   };
 
   return {
     ordenes,
+    calendarOrdenes,
     total,
     loading,
     search,
     setSearch,
     selectedClienteId,
-    setSelectedClienteId,
+    setSelectedClienteId: (id: string) => {
+      setSelectedClienteId(id);
+      setPage(1);
+    },
     selectedEstado,
-    setSelectedEstado,
+    setSelectedEstado: (est: OrdenTrabajoEstado | '') => {
+      setSelectedEstado(est);
+      setPage(1);
+    },
     selectedPrioridad,
-    setSelectedPrioridad,
+    setSelectedPrioridad: (pri: OrdenTrabajoPrioridad | '') => {
+      setSelectedPrioridad(pri);
+      setPage(1);
+    },
     selectedFecha,
-    setSelectedFecha,
+    setSelectedFecha: (f: string) => {
+      setSelectedFecha(f);
+      setPage(1);
+    },
     includeDeleted,
-    setIncludeDeleted,
+    setIncludeDeleted: (val: boolean) => {
+      setIncludeDeleted(val);
+      setPage(1);
+    },
     page,
     setPage,
     limit,
-    setLimit,
+    setLimit: (val: number) => {
+      setLimit(val);
+      setPage(1);
+    },
     sortBy,
     sortOrder,
     toggleSort,
@@ -210,6 +316,6 @@ export function useOrdenesTrabajo() {
     handleDeleteEvidencia,
     handleDelete,
     handleRestore,
-    refresh: fetchOrdenes,
+    refresh: refreshAll,
   };
 }

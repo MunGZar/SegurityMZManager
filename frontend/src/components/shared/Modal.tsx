@@ -17,13 +17,13 @@ export interface ModalProps {
 export function Modal({ isOpen, onClose, title, children, maxWidth = 'max-w-md' }: ModalProps) {
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className={`${maxWidth} border-zinc-800 bg-zinc-900 text-zinc-100 max-h-[90vh] overflow-y-auto`}>
+      <DialogContent className={`${maxWidth} border-zinc-800/90 bg-zinc-900 text-zinc-100 max-h-[90vh] overflow-y-auto shadow-2xl`}>
         <DialogHeader>
-          <DialogTitle className="text-white text-lg flex items-center gap-2 border-b border-zinc-800 pb-3">
+          <DialogTitle className="text-zinc-100 text-base font-semibold flex items-center gap-2 border-b border-zinc-800/80 pb-3">
             {title}
           </DialogTitle>
         </DialogHeader>
-        <div className="py-2">
+        <div className="py-1">
           {children}
         </div>
       </DialogContent>

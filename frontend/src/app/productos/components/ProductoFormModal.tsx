@@ -17,6 +17,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { Package, DollarSign, Cpu, FileText } from 'lucide-react';
+import { SearchableSelect } from '@/components/shared/SearchableSelect';
 
 interface ProductoFormModalProps {
   open: boolean;
@@ -46,6 +47,7 @@ export function ProductoFormModal({
     handleSubmit,
     reset,
     control,
+    setValue,
     formState: { errors },
   } = useForm<ProductoFormValues>({
     resolver: zodResolver(productoSchema) as any,
@@ -75,6 +77,9 @@ export function ProductoFormModal({
 
   const watchPrecioCompra = useWatch({ control, name: 'precioCompra' }) || 0;
   const watchMargenPorcentaje = useWatch({ control, name: 'margenPorcentaje' }) || 0;
+  const watchMarcaId = useWatch({ control, name: 'marcaId' }) || '';
+  const watchCategoriaId = useWatch({ control, name: 'categoriaId' }) || '';
+  const watchProveedorId = useWatch({ control, name: 'proveedorId' }) || '';
 
   // Dynamic live calculation of Precio de Venta
   const calculatedPrecioVenta = Number(
@@ -244,17 +249,13 @@ export function ProductoFormModal({
                   <label className="text-xs font-semibold text-zinc-300 block mb-1">
                     Marca <span className="text-red-400">*</span>
                   </label>
-                  <select
-                    {...register('marcaId')}
-                    className="w-full h-9 rounded-md bg-zinc-950/80 border border-zinc-800 text-sm text-white px-3 focus:border-indigo-500"
-                  >
-                    <option value="">Seleccionar Marca...</option>
-                    {marcas.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.nombre}
-                      </option>
-                    ))}
-                  </select>
+                  <SearchableSelect
+                    options={marcas.map((m) => ({ value: m.id, label: m.nombre }))}
+                    value={watchMarcaId}
+                    onChange={(val) => setValue('marcaId', val, { shouldValidate: true })}
+                    placeholder="Seleccionar Marca..."
+                    searchPlaceholder="Buscar marca..."
+                  />
                   {errors.marcaId && (
                     <p className="text-xs text-red-400 mt-1">{errors.marcaId.message}</p>
                   )}
@@ -264,17 +265,13 @@ export function ProductoFormModal({
                   <label className="text-xs font-semibold text-zinc-300 block mb-1">
                     Categoría <span className="text-red-400">*</span>
                   </label>
-                  <select
-                    {...register('categoriaId')}
-                    className="w-full h-9 rounded-md bg-zinc-950/80 border border-zinc-800 text-sm text-white px-3 focus:border-indigo-500"
-                  >
-                    <option value="">Seleccionar Categoría...</option>
-                    {categorias.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.nombre}
-                      </option>
-                    ))}
-                  </select>
+                  <SearchableSelect
+                    options={categorias.map((c) => ({ value: c.id, label: c.nombre }))}
+                    value={watchCategoriaId}
+                    onChange={(val) => setValue('categoriaId', val, { shouldValidate: true })}
+                    placeholder="Seleccionar Categoría..."
+                    searchPlaceholder="Buscar categoría..."
+                  />
                   {errors.categoriaId && (
                     <p className="text-xs text-red-400 mt-1">{errors.categoriaId.message}</p>
                   )}
@@ -284,17 +281,13 @@ export function ProductoFormModal({
                   <label className="text-xs font-semibold text-zinc-300 block mb-1">
                     Proveedor Principal <span className="text-red-400">*</span>
                   </label>
-                  <select
-                    {...register('proveedorId')}
-                    className="w-full h-9 rounded-md bg-zinc-950/80 border border-zinc-800 text-sm text-white px-3 focus:border-indigo-500"
-                  >
-                    <option value="">Seleccionar Proveedor...</option>
-                    {proveedores.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.nombre}
-                      </option>
-                    ))}
-                  </select>
+                  <SearchableSelect
+                    options={proveedores.map((p) => ({ value: p.id, label: p.nombre }))}
+                    value={watchProveedorId}
+                    onChange={(val) => setValue('proveedorId', val, { shouldValidate: true })}
+                    placeholder="Seleccionar Proveedor..."
+                    searchPlaceholder="Buscar proveedor..."
+                  />
                   {errors.proveedorId && (
                     <p className="text-xs text-red-400 mt-1">{errors.proveedorId.message}</p>
                   )}

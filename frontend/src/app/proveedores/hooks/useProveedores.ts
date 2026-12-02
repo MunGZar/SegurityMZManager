@@ -1,7 +1,8 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { toast } from 'sonner';
 import { proveedoresService, Proveedor, CreateProveedorInput, UpdateProveedorInput } from '@/services/proveedores.service';
 import { useTableState } from '@/hooks/useTableState';
+import { getErrorMessage } from '@/lib/utils';
 
 export function useProveedores() {
   const [proveedores, setProveedores] = useState<Proveedor[]>([]);
@@ -24,11 +25,25 @@ export function useProveedores() {
     toggleSort,
   } = useTableState({ initialSortBy: 'nombre' });
 
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const isFirstMount = useRef(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+      if (!isFirstMount.current) {
+        setPage(1);
+      }
+      isFirstMount.current = false;
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [search, setPage]);
+
   const loadProveedores = useCallback(async () => {
     setLoading(true);
     try {
       const response = await proveedoresService.getAll({
-        search: search.trim() || undefined,
+        search: debouncedSearch.trim() || undefined,
         page,
         limit,
         sortBy,
@@ -37,36 +52,28 @@ export function useProveedores() {
       });
       setProveedores(response.data);
       setTotal(response.total);
-    } catch (err: any) {
-      toast.error(err.message || 'Error al cargar proveedores');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Error al cargar proveedores'));
     } finally {
       setLoading(false);
     }
-  }, [search, page, limit, sortBy, sortOrder, includeDeleted]);
+  }, [debouncedSearch, page, limit, sortBy, sortOrder, includeDeleted]);
 
-  // Debounced search trigger
   useEffect(() => {
-    const delayDebounce = setTimeout(() => {
-      setPage(1);
-      loadProveedores();
-    }, 400);
-
-    return () => clearTimeout(delayDebounce);
-  }, [search, includeDeleted, sortBy, sortOrder, limit]);
-
-  // Direct fetch trigger for pagination page changes
-  useEffect(() => {
-    loadProveedores();
-  }, [page]);
+    const timer = setTimeout(() => {
+      void loadProveedores();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [loadProveedores]);
 
   const handleCreate = async (data: CreateProveedorInput) => {
     try {
       await proveedoresService.create(data);
       toast.success('Proveedor creado correctamente');
-      loadProveedores();
+      void loadProveedores();
       return true;
-    } catch (err: any) {
-      toast.error(err.message || 'Error al crear el proveedor');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Error al crear el proveedor'));
       return false;
     }
   };
@@ -75,10 +82,10 @@ export function useProveedores() {
     try {
       await proveedoresService.update(id, data);
       toast.success('Proveedor actualizado correctamente');
-      loadProveedores();
+      void loadProveedores();
       return true;
-    } catch (err: any) {
-      toast.error(err.message || 'Error al actualizar el proveedor');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Error al actualizar el proveedor'));
       return false;
     }
   };
@@ -87,10 +94,10 @@ export function useProveedores() {
     try {
       await proveedoresService.delete(id);
       toast.success('Proveedor desactivado correctamente');
-      loadProveedores();
+      void loadProveedores();
       return true;
-    } catch (err: any) {
-      toast.error(err.message || 'Error al eliminar el proveedor');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Error al eliminar el proveedor'));
       return false;
     }
   };
@@ -99,10 +106,10 @@ export function useProveedores() {
     try {
       await proveedoresService.restore(id);
       toast.success('Proveedor restaurado correctamente');
-      loadProveedores();
+      void loadProveedores();
       return true;
-    } catch (err: any) {
-      toast.error(err.message || 'Error al restaurar el proveedor');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Error al restaurar el proveedor'));
       return false;
     }
   };
@@ -116,13 +123,19 @@ export function useProveedores() {
     page,
     setPage,
     limit,
-    setLimit,
+    setLimit: (val: number) => {
+      setLimit(val);
+      setPage(1);
+    },
     sortBy,
     setSortBy,
     sortOrder,
     setSortOrder,
     includeDeleted,
-    setIncludeDeleted,
+    setIncludeDeleted: (val: boolean) => {
+      setIncludeDeleted(val);
+      setPage(1);
+    },
     toggleSort,
     handleCreate,
     handleUpdate,

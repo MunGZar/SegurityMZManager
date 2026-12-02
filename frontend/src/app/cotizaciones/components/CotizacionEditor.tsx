@@ -1,0 +1,694 @@
+'use client';
+
+import React, { useState, useEffect, useMemo } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
+import {
+  ArrowLeft,
+  ArrowUp,
+  ArrowDown,
+  FileText,
+  GripVertical,
+  Package,
+  Plus,
+  Save,
+  Search,
+  Trash2,
+  UserPlus,
+  Wrench,
+} from 'lucide-react';
+import { Cliente, CreateClienteInput, clientesService } from '@/services/clientes.service';
+import { Producto, productosService } from '@/services/productos.service';
+import {
+  Cotizacion,
+  CotizacionDetalleTipo,
+  CotizacionEstado,
+  cotizacionesService,
+} from '@/services/cotizaciones.service';
+import { formatCurrency, getErrorMessage } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { PageHeader, SearchableSelect } from '@/components/shared';
+import { ClienteFormModal } from '@/app/clientes/components/ClienteFormModal';
+
+interface FormItem {
+  productoId?: string;
+  tipo: CotizacionDetalleTipo;
+  nombre: string;
+  descripcion?: string;
+  cantidad: number;
+  precioUnit: number;
+}
+
+export interface CotizacionEditorProps {
+  initialData?: Cotizacion | null;
+  defaultClienteId?: string;
+}
+
+export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEditorProps) {
+  const router = useRouter();
+  const isEditing = Boolean(initialData);
+
+  const [clientes, setClientes] = useState<Cliente[]>([]);
+  const [productos, setProductos] = useState<Producto[]>([]);
+  const [catalogLoading, setCatalogLoading] = useState(true);
+
+  // Form state
+  const [clienteId, setClienteId] = useState(initialData?.clienteId || defaultClienteId || '');
+  const [estado, setEstado] = useState<CotizacionEstado>(initialData?.estado || 'BORRADOR');
+  const [observaciones, setObservaciones] = useState(initialData?.observaciones || '');
+  const [descuento, setDescuento] = useState<number>(
+    initialData ? Number(initialData.descuento) || 0 : 0
+  );
+  const [items, setItems] = useState<FormItem[]>(() =>
+    initialData
+      ? initialData.detalles.map((d) => ({
+          productoId: d.productoId || undefined,
+          tipo: d.tipo,
+          nombre: d.nombre,
+          descripcion: d.descripcion || undefined,
+          cantidad: d.cantidad,
+          precioUnit: Number(d.precioUnit),
+        }))
+      : []
+  );
+
+  const [catalogSearch, setCatalogSearch] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+  const [quickClientOpen, setQuickClientOpen] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const timer = setTimeout(async () => {
+      try {
+        const [firstClientes, prodRes] = await Promise.all([
+          clientesService.getAll({ limit: 100, sortBy: 'nombre', sortOrder: 'asc' }),
+          productosService.getAll({ limit: 500, activo: true, sortBy: 'nombre', sortOrder: 'asc' }),
+        ]);
+
+        let allClientes = [...firstClientes.data];
+        if (firstClientes.total > allClientes.length) {
+          const totalPages = Math.ceil(firstClientes.total / 100);
+          const extra = await Promise.all(
+            Array.from({ length: totalPages - 1 }, (_, i) =>
+              clientesService.getAll({
+                page: i + 2,
+                limit: 100,
+                sortBy: 'nombre',
+                sortOrder: 'asc',
+              })
+            )
+          );
+          for (const res of extra) {
+            allClientes = allClientes.concat(res.data);
+          }
+        }
+
+        if (active) {
+          setClientes(allClientes);
+          setProductos(prodRes.data);
+        }
+      } catch (err: unknown) {
+        if (active) toast.error(getErrorMessage(err, 'Error al cargar clientes y productos'));
+      } finally {
+        if (active) setCatalogLoading(false);
+      }
+    }, 0);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, []);
+
+  const clienteOptions = useMemo(
+    () =>
+      clientes.map((c) => ({
+        value: c.id,
+        label: c.nombre,
+        sublabel: [c.identificacion, c.telefono].filter(Boolean).join(' · ') || undefined,
+        keywords: `${c.email || ''} ${c.direccion || ''}`,
+      })),
+    [clientes]
+  );
+
+  const filteredProductos = useMemo(() => {
+    const q = catalogSearch.trim().toLowerCase();
+    if (!q) return productos;
+    return productos.filter((p) => {
+      const target = `${p.nombre} ${p.codigoInterno} ${p.modelo || ''} ${p.marca?.nombre || ''} ${p.categoria?.nombre || ''}`.toLowerCase();
+      return target.includes(q);
+    });
+  }, [productos, catalogSearch]);
+
+  const subtotal = useMemo(
+    () => items.reduce((acc, curr) => acc + curr.cantidad * curr.precioUnit, 0),
+    [items]
+  );
+  const total = Math.max(0, subtotal - (Number(descuento) || 0));
+
+  const handleAddProducto = (prod: Producto) => {
+    setItems((prev) => {
+      const existingIdx = prev.findIndex(
+        (it) => it.tipo === 'PRODUCTO' && it.productoId === prod.id
+      );
+      if (existingIdx !== -1) {
+        const updated = [...prev];
+        updated[existingIdx] = {
+          ...updated[existingIdx],
+          cantidad: updated[existingIdx].cantidad + 1,
+        };
+        return updated;
+      }
+      return [
+        ...prev,
+        {
+          productoId: prod.id,
+          tipo: 'PRODUCTO',
+          nombre: prod.nombre,
+          descripcion:
+            prod.descripcion ||
+            `Modelo: ${prod.modelo || 'N/A'} - Marca: ${prod.marca?.nombre || 'N/A'}`,
+          cantidad: 1,
+          precioUnit: Number(prod.precioVenta),
+        },
+      ];
+    });
+    setErrors((prev) => ({ ...prev, items: '' }));
+  };
+
+  const handleAddManualService = () => {
+    setItems((prev) => [
+      ...prev,
+      {
+        tipo: 'SERVICIO',
+        nombre: '',
+        descripcion: '',
+        cantidad: 1,
+        precioUnit: 0,
+      },
+    ]);
+    setErrors((prev) => ({ ...prev, items: '' }));
+  };
+
+  const handleRemoveItem = (index: number) => {
+    setItems((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleMoveItem = (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= items.length) return;
+    setItems((prev) => {
+      const updated = [...prev];
+      const [moved] = updated.splice(index, 1);
+      updated.splice(target, 0, moved);
+      return updated;
+    });
+  };
+
+  const handleItemChange = (index: number, field: keyof FormItem, value: string | number) => {
+    setItems((prev) => {
+      const updated = [...prev];
+      updated[index] = {
+        ...updated[index],
+        [field]: value,
+      };
+      return updated;
+    });
+  };
+
+  const handleDragStart = (e: React.DragEvent<HTMLTableRowElement>, index: number) => {
+    setDraggedIndex(index);
+    e.dataTransfer.effectAllowed = 'move';
+  };
+
+  const handleDragOver = (e: React.DragEvent<HTMLTableRowElement>) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLTableRowElement>, targetIndex: number) => {
+    e.preventDefault();
+    if (draggedIndex === null || draggedIndex === targetIndex) return;
+    setItems((prev) => {
+      const updated = [...prev];
+      const [moved] = updated.splice(draggedIndex, 1);
+      updated.splice(targetIndex, 0, moved);
+      return updated;
+    });
+    setDraggedIndex(null);
+  };
+
+  const handleQuickCreateCliente = async (payload: CreateClienteInput): Promise<boolean> => {
+    try {
+      const created = await clientesService.create(payload);
+      toast.success(`Cliente "${created.nombre}" creado y seleccionado`);
+      setClientes((prev) => [created, ...prev]);
+      setClienteId(created.id);
+      setErrors((prev) => ({ ...prev, clienteId: '' }));
+      return true;
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Error al crear el cliente'));
+      return false;
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const newErrors: Record<string, string> = {};
+
+    if (!clienteId) newErrors.clienteId = 'Debe seleccionar un cliente';
+    if (items.length === 0) newErrors.items = 'Agrega al menos un producto o servicio';
+
+    items.forEach((item, index) => {
+      if (!item.nombre.trim()) newErrors[`item_${index}_nombre`] = 'Requerido';
+      if (item.cantidad <= 0) newErrors[`item_${index}_cantidad`] = 'Min 1';
+      if (item.precioUnit < 0) newErrors[`item_${index}_precio`] = 'Inválido';
+    });
+
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
+      toast.error('Revisa los campos obligatorios de la cotización');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const payload = {
+        clienteId,
+        observaciones: observaciones.trim() || undefined,
+        descuento: Number(descuento) || 0,
+        estado,
+        detalles: items.map((item, idx) => ({
+          ...item,
+          orden: idx,
+        })),
+      };
+
+      if (isEditing && initialData) {
+        const updated = await cotizacionesService.update(initialData.id, payload);
+        toast.success(`Cotización #${updated.folio} actualizada`);
+        router.push(`/cotizaciones/${updated.id}`);
+      } else {
+        const created = await cotizacionesService.create(payload);
+        toast.success(`Cotización #${created.folio} creada`);
+        router.push(`/cotizaciones/${created.id}`);
+      }
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'No se pudo guardar la cotización'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        icon={FileText}
+        title={isEditing ? `Editar Cotización #${initialData?.folio}` : 'Nueva Cotización'}
+        description="Selecciona un cliente, agrega equipos del catálogo o servicios de instalación y revisa el total en tiempo real."
+        actions={
+          <Link
+            href={isEditing && initialData ? `/cotizaciones/${initialData.id}` : '/cotizaciones'}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900/70 px-3 text-xs font-medium text-zinc-300 hover:bg-zinc-800 hover:text-white transition-colors"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Volver
+          </Link>
+        }
+      />
+
+      <form onSubmit={handleSubmit} className="grid gap-6 lg:grid-cols-12 items-start">
+        {/* Left Main Area (8 cols) */}
+        <div className="lg:col-span-8 space-y-6">
+          {/* Cliente & Estado */}
+          <section className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-5 space-y-4">
+            <h2 className="text-sm font-semibold text-zinc-100">Datos del Documento</h2>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="sm:col-span-2 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-medium text-zinc-300">
+                    Cliente <span className="text-red-400">*</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setQuickClientOpen(true)}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-400 hover:text-blue-300 cursor-pointer"
+                  >
+                    <UserPlus className="h-3 w-3" />
+                    Crear cliente rápido
+                  </button>
+                </div>
+                <SearchableSelect
+                  options={clienteOptions}
+                  value={clienteId}
+                  onChange={(val) => {
+                    setClienteId(val);
+                    setErrors((prev) => ({ ...prev, clienteId: '' }));
+                  }}
+                  placeholder={catalogLoading ? 'Cargando clientes...' : 'Buscar o seleccionar cliente...'}
+                  searchPlaceholder="Filtrar por nombre, RUT/ID o teléfono..."
+                  disabled={catalogLoading}
+                />
+                {errors.clienteId && <p className="text-xs text-red-400">{errors.clienteId}</p>}
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-zinc-300">Estado inicial</label>
+                <select
+                  value={estado}
+                  onChange={(e) => setEstado(e.target.value as CotizacionEstado)}
+                  className="h-9 w-full rounded-lg border border-zinc-800 bg-zinc-950/80 px-3 text-sm text-zinc-100 focus:border-blue-500 focus:outline-none"
+                >
+                  <option value="BORRADOR">Borrador</option>
+                  <option value="ENVIADA">Enviada</option>
+                  <option value="APROBADA">Aprobada</option>
+                  <option value="RECHAZADA">Rechazada</option>
+                  <option value="VENCIDA">Vencida</option>
+                </select>
+              </div>
+            </div>
+          </section>
+
+          {/* Items Table */}
+          <section className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 overflow-hidden">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-800/80 px-5 py-3.5">
+              <div>
+                <h2 className="text-sm font-semibold text-zinc-100">
+                  Detalle de Productos y Servicios{' '}
+                  <span className="ml-1.5 text-xs font-normal text-zinc-500 tabular-nums">
+                    ({items.length} líneas)
+                  </span>
+                </h2>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleAddManualService}
+                className="h-8 border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 text-xs cursor-pointer self-start sm:self-auto"
+              >
+                <Wrench className="h-3.5 w-3.5 mr-1.5" />
+                Agregar Servicio Manual
+              </Button>
+            </div>
+
+            {errors.items && (
+              <div className="border-b border-red-500/30 bg-red-950/30 px-5 py-2 text-xs text-red-300">
+                {errors.items}
+              </div>
+            )}
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs text-zinc-300">
+                <thead className="border-b border-zinc-800 bg-zinc-950/60 text-[11px] uppercase tracking-wider text-zinc-500 font-semibold">
+                  <tr>
+                    <th className="py-2.5 px-2 w-16 text-center">Orden</th>
+                    <th className="py-2.5 px-2 w-16 text-center">Tipo</th>
+                    <th className="py-2.5 px-3 min-w-[200px]">Concepto y Descripción</th>
+                    <th className="py-2.5 px-2 w-20 text-center">Cant.</th>
+                    <th className="py-2.5 px-2 w-32 text-right">P. Unitario</th>
+                    <th className="py-2.5 px-3 w-28 text-right">Subtotal</th>
+                    <th className="py-2.5 px-2 w-10"></th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-800/60">
+                  {items.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="py-12 px-4 text-center text-zinc-500">
+                        <Package className="mx-auto mb-2 h-8 w-8 text-zinc-600 stroke-[1.5]" />
+                        Selecciona productos desde el panel derecho o agrega un servicio manual.
+                      </td>
+                    </tr>
+                  ) : (
+                    items.map((item, idx) => {
+                      const itemSubtotal = item.cantidad * item.precioUnit;
+                      return (
+                        <tr
+                          key={idx}
+                          draggable
+                          onDragStart={(e) => handleDragStart(e, idx)}
+                          onDragOver={handleDragOver}
+                          onDrop={(e) => handleDrop(e, idx)}
+                          className={`hover:bg-zinc-900/60 transition-colors ${
+                            draggedIndex === idx ? 'opacity-40 bg-blue-950/20' : ''
+                          }`}
+                        >
+                          <td className="py-2.5 px-1.5 text-center align-top">
+                            <div className="flex items-center justify-center gap-0.5 pt-1">
+                              <span
+                                title="Arrastrar para reordenar"
+                                className="cursor-grab active:cursor-grabbing text-zinc-600 hover:text-zinc-300 p-0.5"
+                              >
+                                <GripVertical className="h-3.5 w-3.5" />
+                              </span>
+                              <div className="flex flex-col">
+                                <button
+                                  type="button"
+                                  disabled={idx === 0}
+                                  onClick={() => handleMoveItem(idx, -1)}
+                                  className="text-zinc-500 hover:text-zinc-200 disabled:opacity-25 cursor-pointer"
+                                  title="Subir"
+                                >
+                                  <ArrowUp className="h-3 w-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={idx === items.length - 1}
+                                  onClick={() => handleMoveItem(idx, 1)}
+                                  className="text-zinc-500 hover:text-zinc-200 disabled:opacity-25 cursor-pointer"
+                                  title="Bajar"
+                                >
+                                  <ArrowDown className="h-3 w-3" />
+                                </button>
+                              </div>
+                            </div>
+                          </td>
+
+                          <td className="py-2.5 px-2 text-center align-top pt-3.5">
+                            {item.tipo === 'PRODUCTO' ? (
+                              <span className="rounded bg-blue-950/70 px-1.5 py-0.5 text-[10px] font-semibold text-blue-300 border border-blue-500/20">
+                                PROD
+                              </span>
+                            ) : (
+                              <span className="rounded bg-emerald-950/70 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300 border border-emerald-500/20">
+                                SERV
+                              </span>
+                            )}
+                          </td>
+
+                          <td className="py-2.5 px-3 space-y-1.5 align-top">
+                            <Input
+                              value={item.nombre}
+                              onChange={(e) => handleItemChange(idx, 'nombre', e.target.value)}
+                              placeholder="Nombre del producto o servicio..."
+                              className="h-8 bg-zinc-950/80 border-zinc-800 text-xs text-zinc-100"
+                            />
+                            {errors[`item_${idx}_nombre`] && (
+                              <p className="text-[11px] text-red-400">
+                                {errors[`item_${idx}_nombre`]}
+                              </p>
+                            )}
+                            <Input
+                              value={item.descripcion || ''}
+                              onChange={(e) => handleItemChange(idx, 'descripcion', e.target.value)}
+                              placeholder="Descripción técnica o detalle..."
+                              className="h-7 bg-zinc-950/50 border-zinc-800/80 text-[11px] text-zinc-400"
+                            />
+                          </td>
+
+                          <td className="py-2.5 px-2 align-top">
+                            <Input
+                              type="number"
+                              min={1}
+                              value={item.cantidad}
+                              onChange={(e) =>
+                                handleItemChange(idx, 'cantidad', Math.max(1, Number(e.target.value) || 1))
+                              }
+                              className="h-8 bg-zinc-950/80 border-zinc-800 text-center text-xs font-mono text-zinc-100 tabular-nums"
+                            />
+                          </td>
+
+                          <td className="py-2.5 px-2 align-top">
+                            <Input
+                              type="number"
+                              min={0}
+                              step="1"
+                              value={item.precioUnit}
+                              onChange={(e) =>
+                                handleItemChange(idx, 'precioUnit', Math.max(0, Number(e.target.value) || 0))
+                              }
+                              className="h-8 bg-zinc-950/80 border-zinc-800 text-right text-xs font-mono text-zinc-100 tabular-nums"
+                            />
+                          </td>
+
+                          <td className="py-2.5 px-3 text-right font-mono font-semibold text-zinc-100 tabular-nums align-top pt-4">
+                            {formatCurrency(itemSubtotal)}
+                          </td>
+
+                          <td className="py-2.5 px-2 text-center align-top pt-3">
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveItem(idx)}
+                              title="Quitar línea"
+                              className="rounded p-1 text-zinc-500 hover:bg-red-500/10 hover:text-red-400 transition-colors cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          {/* Observaciones */}
+          <section className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-5 space-y-2">
+            <label className="text-xs font-medium text-zinc-300">
+              Observaciones y condiciones comerciales
+            </label>
+            <Textarea
+              rows={3}
+              value={observaciones}
+              onChange={(e) => setObservaciones(e.target.value)}
+              placeholder="Ej: Incluye configuración de app móvil, garantía de 12 meses, tiempo estimado de instalación..."
+              className="bg-zinc-950/80 border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-600"
+            />
+          </section>
+        </div>
+
+        {/* Right Sticky Panel: Quick Catalog + Financial Summary (4 cols) */}
+        <div className="lg:col-span-4 space-y-6 lg:sticky lg:top-20">
+          {/* Quick Catalog Picker */}
+          <section className="rounded-xl border border-zinc-800/80 bg-zinc-900/50 overflow-hidden">
+            <div className="border-b border-zinc-800/80 px-4 py-3 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-300 flex items-center gap-1.5">
+                  <Package className="h-3.5 w-3.5 text-blue-400" />
+                  Catálogo Rápido
+                </h2>
+                <span className="text-[11px] text-zinc-500 tabular-nums">
+                  {filteredProductos.length} productos
+                </span>
+              </div>
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
+                <Input
+                  value={catalogSearch}
+                  onChange={(e) => setCatalogSearch(e.target.value)}
+                  placeholder="Buscar cámara, DVR, SKU, marca..."
+                  className="h-8 pl-8 bg-zinc-950/80 border-zinc-800 text-xs text-zinc-100 placeholder:text-zinc-500"
+                />
+              </div>
+            </div>
+
+            <div className="max-h-72 overflow-y-auto divide-y divide-zinc-800/60 custom-scrollbar">
+              {catalogLoading ? (
+                <div className="p-6 text-center text-xs text-zinc-500">Cargando catálogo...</div>
+              ) : filteredProductos.length === 0 ? (
+                <div className="p-6 text-center text-xs text-zinc-500">
+                  Sin productos para &quot;{catalogSearch}&quot;.
+                </div>
+              ) : (
+                filteredProductos.slice(0, 40).map((prod) => (
+                  <button
+                    key={prod.id}
+                    type="button"
+                    onClick={() => handleAddProducto(prod)}
+                    className="flex w-full items-center justify-between gap-2.5 px-4 py-2.5 text-left hover:bg-zinc-800/50 transition-colors cursor-pointer group"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono text-[10px] text-blue-400">
+                          {prod.codigoInterno}
+                        </span>
+                        {prod.marca?.nombre && (
+                          <span className="text-[10px] text-zinc-500">· {prod.marca.nombre}</span>
+                        )}
+                      </div>
+                      <p className="truncate text-xs font-medium text-zinc-200 group-hover:text-white">
+                        {prod.nombre}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="font-mono text-xs font-semibold text-emerald-400 tabular-nums">
+                        {formatCurrency(prod.precioVenta)}
+                      </span>
+                      <span className="flex h-6 w-6 items-center justify-center rounded-md border border-zinc-700 bg-zinc-900 text-zinc-400 group-hover:border-blue-500/40 group-hover:bg-blue-600/20 group-hover:text-blue-300">
+                        <Plus className="h-3.5 w-3.5" />
+                      </span>
+                    </div>
+                  </button>
+                ))
+              )}
+            </div>
+          </section>
+
+          {/* Financial Summary & Save */}
+          <section className="rounded-xl border border-zinc-800/80 bg-zinc-900/60 p-5 space-y-4">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+              Resumen Económico
+            </h2>
+
+            <div className="space-y-2.5 text-sm">
+              <div className="flex items-center justify-between text-zinc-400">
+                <span>Subtotal neto</span>
+                <span className="font-mono font-medium text-zinc-200 tabular-nums">
+                  {formatCurrency(subtotal)}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 text-zinc-400">
+                <span>Descuento ($)</span>
+                <Input
+                  type="number"
+                  min={0}
+                  value={descuento}
+                  onChange={(e) => setDescuento(Math.max(0, Number(e.target.value) || 0))}
+                  className="h-8 w-32 bg-zinc-950/90 border-zinc-800 text-right font-mono text-xs text-zinc-100 tabular-nums"
+                />
+              </div>
+
+              <div className="border-t border-zinc-800 pt-3 flex items-baseline justify-between">
+                <span className="text-sm font-semibold text-zinc-100">Total Cotización</span>
+                <span className="font-mono text-xl font-bold text-emerald-400 tabular-nums">
+                  {formatCurrency(total)}
+                </span>
+              </div>
+            </div>
+
+            <div className="pt-2 space-y-2">
+              <Button
+                type="submit"
+                disabled={submitting}
+                className="h-10 w-full bg-blue-600 hover:bg-blue-500 text-white font-medium gap-2 cursor-pointer"
+              >
+                <Save className="h-4 w-4" />
+                {submitting
+                  ? 'Guardando...'
+                  : isEditing
+                  ? 'Guardar Cambios'
+                  : 'Emitir Cotización'}
+              </Button>
+            </div>
+          </section>
+        </div>
+      </form>
+
+      <ClienteFormModal
+        open={quickClientOpen}
+        onOpenChange={setQuickClientOpen}
+        cliente={null}
+        mode="create"
+        onSubmit={handleQuickCreateCliente}
+      />
+    </div>
+  );
+}

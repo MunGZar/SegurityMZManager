@@ -72,14 +72,14 @@ export function CategoriaTable({
         <Table>
           <TableHeader className="bg-zinc-950/60 border-b border-zinc-800">
             <TableRow className="border-b border-zinc-800 hover:bg-transparent">
-              <TableSortHeader field="nombre" sortBy={sortBy} onSort={onSort}>
+              <TableSortHeader field="nombre" sortBy={sortBy} sortOrder={sortOrder} onSort={onSort}>
                 Nombre
               </TableSortHeader>
-              <TableHead className="text-zinc-400 font-semibold h-11 px-4">Descripción</TableHead>
-              <TableSortHeader field="activo" sortBy={sortBy} onSort={onSort}>
+              <TableHead className="text-zinc-400 font-semibold h-10 px-4">Descripción</TableHead>
+              <TableSortHeader field="activo" sortBy={sortBy} sortOrder={sortOrder} onSort={onSort}>
                 Estado
               </TableSortHeader>
-              <TableSortHeader field="createdAt" sortBy={sortBy} onSort={onSort}>
+              <TableSortHeader field="createdAt" sortBy={sortBy} sortOrder={sortOrder} onSort={onSort}>
                 Fecha de Creación
               </TableSortHeader>
               <TableHead className="text-zinc-400 font-semibold h-11 px-4 text-right">Acciones</TableHead>
