@@ -21,6 +21,8 @@ const adapter = new adapter_mariadb_1.PrismaMariaDb({
     user: url.username || 'root',
     password: decodeURIComponent(url.password || ''),
     database: url.pathname.substring(1) || 'seguritymz_db',
+    connectTimeout: 15000,
+    acquireTimeout: 20000,
     ...(useSsl ? { ssl: { rejectUnauthorized: true } } : {}),
 });
 const prisma = new client_1.PrismaClient({ adapter });

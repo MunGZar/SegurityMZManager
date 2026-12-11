@@ -30,6 +30,8 @@ export class PrismaService
         user: url.username || 'root',
         password: decodeURIComponent(url.password || ''),
         database: url.pathname.substring(1) || 'seguritymz_db',
+        connectTimeout: 15000,
+        acquireTimeout: 20000,
         ...(useSsl ? { ssl: { rejectUnauthorized: true } } : {}),
       });
 
