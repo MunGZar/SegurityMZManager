@@ -15,6 +15,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.ProveedoresController = void 0;
 const common_1 = require("@nestjs/common");
 const swagger_1 = require("@nestjs/swagger");
+const jwt_auth_guard_1 = require("../../../auth/infrastructure/guards/jwt-auth.guard");
 const create_proveedor_use_case_1 = require("../../application/use-cases/create-proveedor.use-case");
 const get_all_proveedores_use_case_1 = require("../../application/use-cases/get-all-proveedores.use-case");
 const get_proveedor_by_id_use_case_1 = require("../../application/use-cases/get-proveedor-by-id.use-case");
@@ -164,6 +165,8 @@ __decorate([
 ], ProveedoresController.prototype, "restore", null);
 exports.ProveedoresController = ProveedoresController = __decorate([
     (0, swagger_1.ApiTags)('Proveedores'),
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
     (0, common_1.Controller)('proveedores'),
     __metadata("design:paramtypes", [create_proveedor_use_case_1.CreateProveedorUseCase,
         get_all_proveedores_use_case_1.GetAllProveedoresUseCase,

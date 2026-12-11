@@ -53,6 +53,32 @@ function getSafeExtension(originalName: string, mimeType: string): string {
   return '';
 }
 
+function hasValidMagicBytes(buffer: Buffer, mimeType: string): boolean {
+  if (buffer.length < 4) return false;
+  if (mimeType === 'image/jpeg') {
+    return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  }
+  if (mimeType === 'image/png') {
+    return (
+      buffer[0] === 0x89 &&
+      buffer[1] === 0x50 &&
+      buffer[2] === 0x4e &&
+      buffer[3] === 0x47
+    );
+  }
+  if (mimeType === 'image/webp') {
+    return (
+      buffer.length >= 12 &&
+      buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+      buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+    );
+  }
+  if (mimeType === 'application/pdf') {
+    return buffer.subarray(0, 4).toString('ascii') === '%PDF';
+  }
+  return false;
+}
+
 interface UploadedMulterFile {
   originalname: string;
   mimetype: string;
@@ -95,6 +121,11 @@ export class UploadsController {
         'Formato no permitido. Usa JPG, PNG, WEBP o PDF.',
       );
     }
+    if (!hasValidMagicBytes(file.buffer, file.mimetype)) {
+      throw new BadRequestException(
+        'El contenido del archivo no coincide con el formato declarado.',
+      );
+    }
 
     const safeFolder = sanitizeFolder(folder);
     const ext = getSafeExtension(file.originalname, file.mimetype);
@@ -128,6 +159,8 @@ export class UploadsController {
     if (!fs.existsSync(fullPath)) {
       throw new NotFoundException('Archivo no encontrado');
     }
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     return res.sendFile(fullPath);
   }
 }

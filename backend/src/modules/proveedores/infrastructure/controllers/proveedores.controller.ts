@@ -9,6 +9,7 @@ import {
   Query,
   HttpCode,
   HttpStatus,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -17,7 +18,9 @@ import {
   ApiOkResponse,
   ApiCreatedResponse,
   ApiNoContentResponse,
+  ApiBearerAuth,
 } from '@nestjs/swagger';
+import { JwtAuthGuard } from '../../../auth/infrastructure/guards/jwt-auth.guard';
 import { CreateProveedorUseCase } from '../../application/use-cases/create-proveedor.use-case';
 import { GetAllProveedoresUseCase } from '../../application/use-cases/get-all-proveedores.use-case';
 import { GetProveedorByIdUseCase } from '../../application/use-cases/get-proveedor-by-id.use-case';
@@ -29,6 +32,8 @@ import { UpdateProveedorDto } from '../../application/dtos/update-proveedor.dto'
 import { GetProveedoresQueryDto } from '../../application/dtos/get-proveedores-query.dto';
 
 @ApiTags('Proveedores')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
 @Controller('proveedores')
 export class ProveedoresController {
   constructor(

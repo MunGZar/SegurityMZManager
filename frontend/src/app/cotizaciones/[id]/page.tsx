@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, Copy, Edit2, FileText, MessageCircle, Printer, Wrench } from 'lucide-react';
+import { ArrowLeft, Copy, Edit2, FileText, MessageCircle, Printer, Share2, Wrench } from 'lucide-react';
 import { toast } from 'sonner';
 import { cotizacionesService, Cotizacion } from '@/services/cotizaciones.service';
 import {
@@ -128,6 +128,19 @@ export default function CotizacionDetallePage() {
     window.print();
   };
 
+  const handleNativeShare = async () => {
+    if (!cotizacion || typeof navigator === 'undefined' || !navigator.share) return;
+    try {
+      await navigator.share({
+        title: `Cotización ${cotizacion.folio}`,
+        text: `Cotización ${cotizacion.folio} para ${cotizacion.cliente?.nombre || 'Cliente'} - Total: ${formatCurrency(cotizacion.total)}`,
+        url: window.location.href,
+      });
+    } catch {
+      // Usuario canceló el Share Sheet
+    }
+  };
+
   const hasActiveWorkOrder = Boolean(cotizacion.ordenTrabajo && !cotizacion.ordenTrabajo.deletedAt);
 
   return (
@@ -178,6 +191,17 @@ export default function CotizacionDetallePage() {
                 <MessageCircle className="h-3.5 w-3.5" />
                 WhatsApp
               </a>
+              {mounted && typeof navigator !== 'undefined' && 'share' in navigator && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleNativeShare}
+                  className="h-9 border-zinc-800 bg-zinc-900/70 text-zinc-300 hover:bg-zinc-800 hover:text-white text-xs cursor-pointer"
+                >
+                  <Share2 className="h-3.5 w-3.5 mr-1.5" />
+                  Compartir
+                </Button>
+              )}
               <Button
                 variant="outline"
                 size="sm"

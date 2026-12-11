@@ -40,7 +40,7 @@ export function PageHeader({
       </div>
 
       {actions && (
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto [&>*:only-child]:w-full sm:[&>*:only-child]:w-auto">
           {actions}
         </div>
       )}

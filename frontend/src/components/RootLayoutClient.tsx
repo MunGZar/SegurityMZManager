@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Menu, Search, ChevronRight } from 'lucide-react';
 import { Sidebar } from '@/components/Sidebar';
+import { MobileBottomNav } from '@/components/MobileBottomNav';
 import { AuthProvider } from '@/context/AuthContext';
 import { EmpresaProvider } from '@/context/EmpresaContext';
 import { AuthGuard } from '@/components/AuthGuard';
@@ -28,6 +29,8 @@ const ROUTE_LABELS: Record<string, string> = {
 export function RootLayoutClient({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isLoginPage = pathname === '/login';
+  const hideMobileNav =
+    pathname === '/cotizaciones/nueva' || Boolean(pathname?.endsWith('/editar'));
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -56,6 +59,14 @@ export function RootLayoutClient({ children }: { children: React.ReactNode }) {
       return next;
     });
   };
+
+  useEffect(() => {
+    if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production') {
+      navigator.serviceWorker.register('/sw.js').catch(() => {
+        // Ignorar si el navegador bloquea SW en HTTP local
+      });
+    }
+  }, []);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -109,12 +120,12 @@ export function RootLayoutClient({ children }: { children: React.ReactNode }) {
 
             <div
               className={cn(
-                'min-h-screen flex flex-col bg-zinc-950 transition-[padding] duration-200',
+                'min-h-screen min-w-0 overflow-x-hidden flex flex-col bg-zinc-950 transition-[padding] duration-200',
                 collapsed ? 'lg:pl-[72px]' : 'lg:pl-64'
               )}
             >
               {/* Top Utility Bar */}
-              <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-4 border-b border-zinc-800/80 bg-zinc-950/85 px-4 sm:px-6 backdrop-blur-md print:hidden">
+              <header className="sticky top-0 z-20 flex min-h-14 pt-[env(safe-area-inset-top)] items-center justify-between gap-4 border-b border-zinc-800/80 bg-zinc-950/85 px-4 sm:px-6 backdrop-blur-md print:hidden">
                 <div className="flex items-center gap-3 min-w-0">
                   <button
                     type="button"
@@ -159,11 +170,17 @@ export function RootLayoutClient({ children }: { children: React.ReactNode }) {
                 </div>
               </header>
 
-              <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1600px] w-full mx-auto">
+              <main
+                className={cn(
+                  'flex-1 p-4 sm:p-6 lg:p-8 max-w-[1600px] w-full mx-auto',
+                  hideMobileNav ? 'pb-28 lg:pb-8' : 'pb-24 lg:pb-8'
+                )}
+              >
                 {children}
               </main>
             </div>
 
+            {!hideMobileNav && <MobileBottomNav onOpenMenu={() => setMobileOpen(true)} />}
             <CommandPalette open={commandOpen} onOpenChange={setCommandOpen} />
           </div>
         </AuthGuard>

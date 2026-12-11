@@ -9,7 +9,7 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
-import type { Response, Request } from 'express';
+import type { Response, Request, CookieOptions } from 'express';
 import {
   ApiTags,
   ApiOperation,
@@ -22,6 +22,20 @@ import { RefreshTokenUseCase } from '../../application/use-cases/refresh-token.u
 import { LoginDto } from '../../application/dtos/login.dto';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 import { JwtRefreshGuard } from '../guards/jwt-refresh.guard';
+import { Throttle } from '@nestjs/throttler';
+
+const REFRESH_COOKIE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
+
+function getRefreshCookieOptions(): CookieOptions {
+  const isProd = process.env.NODE_ENV === 'production';
+  return {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: isProd ? 'none' : 'lax',
+    path: '/',
+    maxAge: REFRESH_COOKIE_MAX_AGE,
+  };
+}
 
 @ApiTags('Autenticación')
 @Controller('auth')
@@ -33,6 +47,7 @@ export class AuthController {
   ) {}
 
   @Post('login')
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Iniciar sesión con correo y contraseña' })
   @ApiResponse({
@@ -48,12 +63,7 @@ export class AuthController {
     const result = await this.loginUseCase.execute(dto);
 
     // Configurar refresh token en cookie HttpOnly
-    res.cookie('refreshToken', result.refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 días
-    });
+    res.cookie('refreshToken', result.refreshToken, getRefreshCookieOptions());
 
     return {
       accessToken: result.accessToken,
@@ -62,6 +72,7 @@ export class AuthController {
   }
 
   @Post('refresh')
+  @Throttle({ default: { limit: 30, ttl: 60000 } })
   @UseGuards(JwtRefreshGuard)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -84,15 +95,11 @@ export class AuthController {
     );
 
     // Rotar refresh token en la cookie
-    res.cookie('refreshToken', result.refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
+    res.cookie('refreshToken', result.refreshToken, getRefreshCookieOptions());
 
     return {
       accessToken: result.accessToken,
+      user: result.user,
     };
   }
 
@@ -108,7 +115,7 @@ export class AuthController {
     await this.logoutUseCase.execute(user.id);
 
     // Limpiar la cookie del refresh token
-    res.clearCookie('refreshToken');
+    res.clearCookie('refreshToken', getRefreshCookieOptions());
   }
 
   @Get('me')
@@ -120,7 +127,7 @@ export class AuthController {
     description: 'Retorna los datos del usuario logueado.',
   })
   @ApiResponse({ status: 401, description: 'No autorizado' })
-  async getMe(@Req() req: Request) {
+  getMe(@Req() req: Request) {
     return req.user;
   }
 }

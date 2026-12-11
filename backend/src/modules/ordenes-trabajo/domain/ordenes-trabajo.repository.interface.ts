@@ -6,8 +6,6 @@ import {
   CotizacionDetalle,
   Producto,
   OrdenTrabajoEstado,
-  OrdenTrabajoPrioridad,
-  TipoEvidencia,
 } from '@prisma/client';
 import { CreateOrdenTrabajoDto } from '../application/dtos/create-orden-trabajo.dto';
 import { UpdateOrdenTrabajoDto } from '../application/dtos/update-orden-trabajo.dto';

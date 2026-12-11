@@ -2,13 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import { IClientesRepository } from '../../domain/clientes.repository.interface';
 import { Cliente, ClienteStatus } from '../../domain/cliente.entity';
-import { Prisma } from '@prisma/client';
+import { Prisma, Cliente as PrismaCliente } from '@prisma/client';
 
 @Injectable()
 export class PrismaClientesRepository implements IClientesRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  private mapToDomain(prismaCliente: any): Cliente {
+  private mapToDomain(prismaCliente: PrismaCliente): Cliente {
     return new Cliente(
       prismaCliente.id,
       prismaCliente.nombre,
@@ -17,7 +17,7 @@ export class PrismaClientesRepository implements IClientesRepository {
       prismaCliente.email,
       prismaCliente.direccion,
       prismaCliente.notas,
-      prismaCliente.status as ClienteStatus,
+      prismaCliente.status,
       prismaCliente.createdAt,
       prismaCliente.updatedAt,
       prismaCliente.deletedAt,

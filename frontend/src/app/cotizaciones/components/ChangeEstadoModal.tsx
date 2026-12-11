@@ -22,14 +22,14 @@ export function ChangeEstadoModal({
   cotizacion,
   onConfirm,
 }: ChangeEstadoModalProps) {
+  const [prevCotizacionId, setPrevCotizacionId] = useState<string | null>(null);
   const [estado, setEstado] = useState<CotizacionEstado>('BORRADOR');
   const [submitting, setSubmitting] = useState(false);
 
-  React.useEffect(() => {
-    if (cotizacion) {
-      setEstado(cotizacion.estado);
-    }
-  }, [cotizacion]);
+  if (cotizacion && cotizacion.id !== prevCotizacionId) {
+    setPrevCotizacionId(cotizacion.id);
+    setEstado(cotizacion.estado);
+  }
 
   if (!cotizacion) return null;
 

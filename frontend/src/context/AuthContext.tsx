@@ -28,15 +28,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const initializeAuth = async () => {
       try {
-        const refreshRes = await fetchApi<{ accessToken: string }>('/auth/refresh', {
+        const refreshRes = await fetchApi<{ accessToken: string; user?: User }>('/auth/refresh', {
           method: 'POST',
         });
         if (refreshRes.accessToken) {
           setAccessToken(refreshRes.accessToken);
-          const profile = await fetchApi<User>('/auth/me');
-          setUser(profile);
+          if (refreshRes.user) {
+            setUser(refreshRes.user);
+          } else {
+            const profile = await fetchApi<User>('/auth/me');
+            setUser(profile);
+          }
         }
-      } catch (error) {
+      } catch {
         setAccessToken(null);
         setUser(null);
       } finally {
@@ -48,7 +52,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = async (email: string, password: string) => {
-    setIsLoading(true);
     try {
       const res = await fetchApi<{ accessToken: string; user: User }>('/auth/login', {
         method: 'POST',
@@ -56,13 +59,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       setAccessToken(res.accessToken);
       setUser(res.user);
-      router.push('/');
+      router.replace('/');
     } catch (error) {
       setAccessToken(null);
       setUser(null);
       throw error;
-    } finally {
-      setIsLoading(false);
     }
   };
 
@@ -70,7 +71,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIsLoading(true);
     try {
       await fetchApi('/auth/logout', { method: 'POST' });
-    } catch (e) {
+    } catch {
       // Ignorar errores al cerrar sesión
     } finally {
       setAccessToken(null);

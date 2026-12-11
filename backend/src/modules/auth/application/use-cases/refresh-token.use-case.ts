@@ -32,14 +32,14 @@ export class RefreshTokenUseCase {
     const payload = { sub: user.id, email: user.email, nombre: user.nombre };
 
     const newAccessToken = this.jwtService.sign(payload, {
-      secret: this.configService.get<string>('JWT_ACCESS_SECRET'),
+      secret: this.configService.getOrThrow<string>('JWT_ACCESS_SECRET'),
       expiresIn: '15m',
     });
 
     const newRefreshToken = this.jwtService.sign(
       { sub: user.id },
       {
-        secret: this.configService.get<string>('JWT_REFRESH_SECRET'),
+        secret: this.configService.getOrThrow<string>('JWT_REFRESH_SECRET'),
         expiresIn: '7d',
       },
     );
@@ -51,6 +51,11 @@ export class RefreshTokenUseCase {
     return {
       accessToken: newAccessToken,
       refreshToken: newRefreshToken,
+      user: {
+        id: user.id,
+        email: user.email,
+        nombre: user.nombre,
+      },
     };
   }
 }

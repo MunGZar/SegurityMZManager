@@ -84,6 +84,9 @@ model Cliente {
   cotizaciones  Cotizacion[]
   instalaciones Instalacion[]
   ordenTrabajos OrdenTrabajo[]
+
+  @@index([deletedAt, createdAt])
+  @@index([status, deletedAt])
 }
 
 model Proveedor {
@@ -104,6 +107,8 @@ model Proveedor {
   // Relaciones
   compras   Compra[]
   productos Producto[]
+
+  @@index([deletedAt, createdAt])
 }
 
 // -------------------------------------------------------------
@@ -191,6 +196,9 @@ model Producto {
   comprasDetalle      CompraDetalle[]
 
   @@unique([nombre, marcaId, modelo])
+  @@index([deletedAt, activo])
+  @@index([categoriaId, deletedAt])
+  @@index([marcaId, deletedAt])
 }
 
 // -------------------------------------------------------------
@@ -248,6 +256,10 @@ model Cotizacion {
   detalles      CotizacionDetalle[]
   instalaciones Instalacion[]
   ordenTrabajo  OrdenTrabajo?
+
+  @@index([deletedAt, fecha])
+  @@index([estado, deletedAt])
+  @@index([clienteId, deletedAt])
 }
 
 model CotizacionDetalle {
@@ -417,6 +429,10 @@ model OrdenTrabajo {
   cotizacion Cotizacion              @relation(fields: [cotizacionId], references: [id])
   cliente    Cliente                 @relation(fields: [clienteId], references: [id])
   evidencias OrdenTrabajoEvidencia[]
+
+  @@index([deletedAt, createdAt])
+  @@index([estado, deletedAt])
+  @@index([clienteId, deletedAt])
 }
 
 model OrdenTrabajoEvidencia {

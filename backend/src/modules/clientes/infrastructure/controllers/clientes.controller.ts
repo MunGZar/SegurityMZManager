@@ -9,6 +9,7 @@ import {
   Query,
   HttpCode,
   HttpStatus,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -17,7 +18,9 @@ import {
   ApiOkResponse,
   ApiCreatedResponse,
   ApiNoContentResponse,
+  ApiBearerAuth,
 } from '@nestjs/swagger';
+import { JwtAuthGuard } from '../../../auth/infrastructure/guards/jwt-auth.guard';
 import { CreateClienteUseCase } from '../../application/use-cases/create-cliente.use-case';
 import { GetAllClientesUseCase } from '../../application/use-cases/get-all-clientes.use-case';
 import { GetClienteByIdUseCase } from '../../application/use-cases/get-cliente-by-id.use-case';
@@ -29,6 +32,8 @@ import { UpdateClienteDto } from '../../application/dtos/update-cliente.dto';
 import { GetClientesQueryDto } from '../../application/dtos/get-clientes-query.dto';
 
 @ApiTags('Clientes')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
 @Controller('clientes')
 export class ClientesController {
   constructor(

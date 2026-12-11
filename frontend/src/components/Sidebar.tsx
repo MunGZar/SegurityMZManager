@@ -253,7 +253,7 @@ export function Sidebar({
             className="fixed inset-0 bg-black/70 backdrop-blur-xs"
             onClick={onMobileClose}
           />
-          <aside className="fixed inset-y-0 left-0 z-50 w-72 border-r border-zinc-800 shadow-2xl">
+          <aside className="fixed inset-y-0 left-0 z-50 w-72 border-r border-zinc-800 bg-zinc-950 shadow-2xl pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
             {renderSidebarContent(true)}
           </aside>
         </div>

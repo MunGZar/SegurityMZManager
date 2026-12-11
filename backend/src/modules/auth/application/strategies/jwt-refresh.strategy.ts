@@ -4,6 +4,28 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
 import type { Request } from 'express';
 
+interface JwtRefreshPayload {
+  sub: string;
+}
+
+function extractRefreshToken(req: Request): string | null {
+  const cookies = req?.cookies as Record<string, unknown> | undefined;
+  if (cookies && typeof cookies.refreshToken === 'string') {
+    return cookies.refreshToken;
+  }
+  if (req?.headers?.cookie) {
+    const rawCookies = req.headers.cookie.split(';');
+    const refreshCookie = rawCookies.find((c) =>
+      c.trim().startsWith('refreshToken='),
+    );
+    if (refreshCookie) {
+      const idx = refreshCookie.indexOf('=');
+      return idx !== -1 ? refreshCookie.slice(idx + 1) : null;
+    }
+  }
+  return null;
+}
+
 @Injectable()
 export class JwtRefreshStrategy extends PassportStrategy(
   Strategy,
@@ -11,51 +33,19 @@ export class JwtRefreshStrategy extends PassportStrategy(
 ) {
   constructor(configService: ConfigService) {
     super({
-      jwtFromRequest: ExtractJwt.fromExtractors([
-        (req: Request) => {
-          let token = null;
-          if (req && req.cookies) {
-            token = req.cookies['refreshToken'];
-          }
-          if (!token && req && req.headers.cookie) {
-            const rawCookies = req.headers.cookie.split(';');
-            const refreshCookie = rawCookies.find((c) =>
-              c.trim().startsWith('refreshToken='),
-            );
-            if (refreshCookie) {
-              token = refreshCookie.split('=')[1];
-            }
-          }
-          return token;
-        },
-      ]),
+      jwtFromRequest: ExtractJwt.fromExtractors([extractRefreshToken]),
       ignoreExpiration: false,
-      secretOrKey:
-        configService.get<string>('JWT_REFRESH_SECRET') ||
-        'fallback_refresh_key_54321',
+      secretOrKey: configService.getOrThrow<string>('JWT_REFRESH_SECRET'),
       passReqToCallback: true,
     });
   }
 
-  async validate(req: Request, payload: any) {
+  validate(req: Request, payload: JwtRefreshPayload) {
     if (!payload || !payload.sub) {
       throw new UnauthorizedException('Refresh Token inválido o expirado');
     }
 
-    let refreshToken = null;
-    if (req && req.cookies) {
-      refreshToken = req.cookies['refreshToken'];
-    }
-    if (!refreshToken && req && req.headers.cookie) {
-      const rawCookies = req.headers.cookie.split(';');
-      const refreshCookie = rawCookies.find((c) =>
-        c.trim().startsWith('refreshToken='),
-      );
-      if (refreshCookie) {
-        refreshToken = refreshCookie.split('=')[1];
-      }
-    }
-
+    const refreshToken = extractRefreshToken(req);
     if (!refreshToken) {
       throw new UnauthorizedException('Refresh Token ausente');
     }

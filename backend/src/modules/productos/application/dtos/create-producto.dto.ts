@@ -6,7 +6,6 @@ import {
   IsBoolean,
   IsNumber,
   Min,
-  IsUUID,
   IsInt,
 } from 'class-validator';
 import { Type } from 'class-transformer';

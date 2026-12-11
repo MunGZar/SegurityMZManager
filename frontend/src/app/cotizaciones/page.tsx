@@ -84,17 +84,45 @@ function CotizacionesContent() {
       <PageHeader
         icon={FileText}
         title="Cotizaciones"
-        description="Administra propuestas comerciales, seguimiento de aprobación e impresión en formato Carta."
+        description="Crea, filtra y comparte propuestas comerciales en segundos."
         actions={
           <Link
             href="/cotizaciones/nueva"
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-xs font-medium text-white shadow-sm hover:bg-blue-500 transition-colors"
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 text-xs font-semibold text-white shadow-sm hover:bg-blue-500 active:scale-[0.98] transition-all"
           >
             <Plus className="h-4 w-4" />
             Nueva Cotización
           </Link>
         }
       />
+
+      {/* Chips rápidos de estado (1 toque en móvil y desktop) */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+        {[
+          { value: '' as const, label: 'Todas' },
+          { value: 'BORRADOR' as const, label: 'Borradores' },
+          { value: 'ENVIADA' as const, label: 'Enviadas' },
+          { value: 'APROBADA' as const, label: 'Aprobadas' },
+          { value: 'RECHAZADA' as const, label: 'Rechazadas' },
+          { value: 'VENCIDA' as const, label: 'Vencidas' },
+        ].map((chip) => {
+          const active = selectedEstado === chip.value;
+          return (
+            <button
+              key={chip.label}
+              type="button"
+              onClick={() => setSelectedEstado(chip.value)}
+              className={`shrink-0 h-8 rounded-full px-3.5 text-xs font-medium transition-all cursor-pointer active:scale-95 ${
+                active
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'border border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'
+              }`}
+            >
+              {chip.label}
+            </button>
+          );
+        })}
+      </div>
 
       <FilterToolbar
         search={search}
