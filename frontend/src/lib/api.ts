@@ -9,7 +9,60 @@ export function setAccessToken(token: string | null) {
   memoryToken = token;
 }
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+const RAW_API_URL = process.env.NEXT_PUBLIC_API_URL || '/api';
+
+const API_URL =
+  typeof window !== 'undefined' &&
+  RAW_API_URL.includes('localhost') &&
+  window.location.hostname !== 'localhost' &&
+  window.location.hostname !== '127.0.0.1'
+    ? '/api'
+    : RAW_API_URL;
+
+export function getApiBaseUrl(): string {
+  return API_URL;
+}
+
+export async function uploadFormData<T>(path: string, formData: FormData): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (memoryToken) {
+    headers['Authorization'] = `Bearer ${memoryToken}`;
+  }
+
+  let response = await fetch(`${API_URL}${path}`, {
+    method: 'POST',
+    headers,
+    body: formData,
+    credentials: 'include',
+  });
+
+  if (response.status === 401) {
+    const newAccessToken = await refreshAccessToken();
+    headers['Authorization'] = `Bearer ${newAccessToken}`;
+    response = await fetch(`${API_URL}${path}`, {
+      method: 'POST',
+      headers,
+      body: formData,
+      credentials: 'include',
+    });
+  }
+
+  if (!response.ok) {
+    let errorMessage = 'Error al subir el archivo';
+    try {
+      const errorData = await response.json();
+      errorMessage = errorData.message || errorMessage;
+      if (Array.isArray(errorMessage)) {
+        errorMessage = errorMessage.join(', ');
+      }
+    } catch {
+      // ignore json parse errors
+    }
+    throw new Error(errorMessage);
+  }
+
+  return response.json();
+}
 
 export async function fetchApi<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = {
@@ -23,10 +76,20 @@ export async function fetchApi<T>(path: string, options: RequestInit = {}): Prom
 
   options.credentials = 'include';
 
-  const response = await fetch(`${API_URL}${path}`, {
-    ...options,
-    headers,
-  });
+  const controller = new AbortController();
+  const timeoutMs = path === '/auth/refresh' ? 5000 : 15000;
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      ...options,
+      headers,
+      signal: options.signal ?? controller.signal,
+    });
+  } finally {
+    clearTimeout(timeoutId);
+  }
 
   if (response.status === 401 && path !== '/auth/login' && path !== '/auth/refresh') {
     try {

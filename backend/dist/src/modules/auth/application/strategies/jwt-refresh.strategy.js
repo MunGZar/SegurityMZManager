@@ -14,46 +14,35 @@ const common_1 = require("@nestjs/common");
 const passport_1 = require("@nestjs/passport");
 const passport_jwt_1 = require("passport-jwt");
 const config_1 = require("@nestjs/config");
+function extractRefreshToken(req) {
+    const cookies = req?.cookies;
+    if (cookies && typeof cookies.refreshToken === 'string') {
+        return cookies.refreshToken;
+    }
+    if (req?.headers?.cookie) {
+        const rawCookies = req.headers.cookie.split(';');
+        const refreshCookie = rawCookies.find((c) => c.trim().startsWith('refreshToken='));
+        if (refreshCookie) {
+            const idx = refreshCookie.indexOf('=');
+            return idx !== -1 ? refreshCookie.slice(idx + 1) : null;
+        }
+    }
+    return null;
+}
 let JwtRefreshStrategy = class JwtRefreshStrategy extends (0, passport_1.PassportStrategy)(passport_jwt_1.Strategy, 'jwt-refresh') {
     constructor(configService) {
         super({
-            jwtFromRequest: passport_jwt_1.ExtractJwt.fromExtractors([
-                (req) => {
-                    let token = null;
-                    if (req && req.cookies) {
-                        token = req.cookies['refreshToken'];
-                    }
-                    if (!token && req && req.headers.cookie) {
-                        const rawCookies = req.headers.cookie.split(';');
-                        const refreshCookie = rawCookies.find((c) => c.trim().startsWith('refreshToken='));
-                        if (refreshCookie) {
-                            token = refreshCookie.split('=')[1];
-                        }
-                    }
-                    return token;
-                },
-            ]),
+            jwtFromRequest: passport_jwt_1.ExtractJwt.fromExtractors([extractRefreshToken]),
             ignoreExpiration: false,
-            secretOrKey: configService.get('JWT_REFRESH_SECRET') ||
-                'fallback_refresh_key_54321',
+            secretOrKey: configService.getOrThrow('JWT_REFRESH_SECRET'),
             passReqToCallback: true,
         });
     }
-    async validate(req, payload) {
+    validate(req, payload) {
         if (!payload || !payload.sub) {
             throw new common_1.UnauthorizedException('Refresh Token inválido o expirado');
         }
-        let refreshToken = null;
-        if (req && req.cookies) {
-            refreshToken = req.cookies['refreshToken'];
-        }
-        if (!refreshToken && req && req.headers.cookie) {
-            const rawCookies = req.headers.cookie.split(';');
-            const refreshCookie = rawCookies.find((c) => c.trim().startsWith('refreshToken='));
-            if (refreshCookie) {
-                refreshToken = refreshCookie.split('=')[1];
-            }
-        }
+        const refreshToken = extractRefreshToken(req);
         if (!refreshToken) {
             throw new common_1.UnauthorizedException('Refresh Token ausente');
         }

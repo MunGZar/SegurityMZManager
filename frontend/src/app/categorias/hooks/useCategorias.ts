@@ -1,7 +1,8 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { toast } from 'sonner';
 import { categoriasService, Categoria, CreateCategoriaInput, UpdateCategoriaInput } from '@/services/categorias.service';
 import { useTableState } from '@/hooks/useTableState';
+import { getErrorMessage } from '@/lib/utils';
 
 export function useCategorias() {
   const [categorias, setCategorias] = useState<Categoria[]>([]);
@@ -24,11 +25,25 @@ export function useCategorias() {
     toggleSort,
   } = useTableState({ initialSortBy: 'nombre' });
 
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const isFirstMount = useRef(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+      if (!isFirstMount.current) {
+        setPage(1);
+      }
+      isFirstMount.current = false;
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [search, setPage]);
+
   const loadCategorias = useCallback(async () => {
     setLoading(true);
     try {
       const response = await categoriasService.getAll({
-        search: search.trim() || undefined,
+        search: debouncedSearch.trim() || undefined,
         page,
         limit,
         sortBy,
@@ -37,34 +52,28 @@ export function useCategorias() {
       });
       setCategorias(response.data);
       setTotal(response.total);
-    } catch (err: any) {
-      toast.error(err.message || 'Error al cargar categorías');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Error al cargar categorías'));
     } finally {
       setLoading(false);
     }
-  }, [search, page, limit, sortBy, sortOrder, includeDeleted]);
+  }, [debouncedSearch, page, limit, sortBy, sortOrder, includeDeleted]);
 
   useEffect(() => {
-    const delayDebounce = setTimeout(() => {
-      setPage(1);
-      loadCategorias();
-    }, 400);
-
-    return () => clearTimeout(delayDebounce);
-  }, [search, includeDeleted, sortBy, sortOrder, limit]);
-
-  useEffect(() => {
-    loadCategorias();
-  }, [page]);
+    const timer = setTimeout(() => {
+      void loadCategorias();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [loadCategorias]);
 
   const handleCreate = async (data: CreateCategoriaInput) => {
     try {
       await categoriasService.create(data);
       toast.success('Categoría creada correctamente');
-      loadCategorias();
+      void loadCategorias();
       return true;
-    } catch (err: any) {
-      toast.error(err.message || 'Error al crear la categoría');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Error al crear la categoría'));
       return false;
     }
   };
@@ -73,10 +82,10 @@ export function useCategorias() {
     try {
       await categoriasService.update(id, data);
       toast.success('Categoría actualizada correctamente');
-      loadCategorias();
+      void loadCategorias();
       return true;
-    } catch (err: any) {
-      toast.error(err.message || 'Error al actualizar la categoría');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Error al actualizar la categoría'));
       return false;
     }
   };
@@ -84,11 +93,11 @@ export function useCategorias() {
   const handleDelete = async (id: string) => {
     try {
       await categoriasService.delete(id);
-      toast.success('Categoría eliminada (desactivada) correctamente');
-      loadCategorias();
+      toast.success('Categoría desactivada correctamente');
+      void loadCategorias();
       return true;
-    } catch (err: any) {
-      toast.error(err.message || 'Error al eliminar la categoría');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Error al eliminar la categoría'));
       return false;
     }
   };
@@ -97,10 +106,10 @@ export function useCategorias() {
     try {
       await categoriasService.restore(id);
       toast.success('Categoría restaurada correctamente');
-      loadCategorias();
+      void loadCategorias();
       return true;
-    } catch (err: any) {
-      toast.error(err.message || 'Error al restaurar la categoría');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Error al restaurar la categoría'));
       return false;
     }
   };
@@ -114,13 +123,19 @@ export function useCategorias() {
     page,
     setPage,
     limit,
-    setLimit,
+    setLimit: (val: number) => {
+      setLimit(val);
+      setPage(1);
+    },
     sortBy,
     setSortBy,
     sortOrder,
     setSortOrder,
     includeDeleted,
-    setIncludeDeleted,
+    setIncludeDeleted: (val: boolean) => {
+      setIncludeDeleted(val);
+      setPage(1);
+    },
     toggleSort,
     handleCreate,
     handleUpdate,

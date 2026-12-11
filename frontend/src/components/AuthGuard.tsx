@@ -17,10 +17,10 @@ export function AuthGuard({ children }: { children: ReactNode }) {
 
   if (isLoading) {
     return (
-      <div className="flex h-screen w-screen items-center justify-center bg-slate-950 text-white">
-        <div className="flex flex-col items-center gap-4">
-          <div className="h-12 w-12 animate-spin rounded-full border-4 border-blue-500 border-t-transparent"></div>
-          <p className="text-sm font-medium tracking-wide text-slate-400">Verificando sesión...</p>
+      <div className="flex h-screen w-screen items-center justify-center bg-zinc-950 text-zinc-100">
+        <div className="flex flex-col items-center gap-3">
+          <div className="h-9 w-9 animate-spin rounded-full border-2 border-blue-500 border-t-transparent" />
+          <p className="text-xs font-medium tracking-wide text-zinc-400">Verificando sesión...</p>
         </div>
       </div>
     );

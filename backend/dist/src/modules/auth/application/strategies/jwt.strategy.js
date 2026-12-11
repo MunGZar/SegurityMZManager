@@ -19,11 +19,10 @@ let JwtStrategy = class JwtStrategy extends (0, passport_1.PassportStrategy)(pas
         super({
             jwtFromRequest: passport_jwt_1.ExtractJwt.fromAuthHeaderAsBearerToken(),
             ignoreExpiration: false,
-            secretOrKey: configService.get('JWT_ACCESS_SECRET') ||
-                'fallback_secret_key_12345',
+            secretOrKey: configService.getOrThrow('JWT_ACCESS_SECRET'),
         });
     }
-    async validate(payload) {
+    validate(payload) {
         if (!payload || !payload.sub) {
             throw new common_1.UnauthorizedException('Token inválido o expirado');
         }

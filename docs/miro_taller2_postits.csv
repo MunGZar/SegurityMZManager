@@ -1,0 +1,36 @@
+Texto del Post-it,Color Miro,Bloque / Frame,Categoría
+"Criterio 1: Tamaño ≤ 1 Día - ¿Se puede integrar a main en 1 día de trabajo?",Azul,Bloque 1: Criterios Salud,Criterio
+"Criterio 2: Verticalidad - ¿Atraviesa BD + API + UI para entregar valor comercial?",Azul,Bloque 1: Criterios Salud,Criterio
+"Criterio 3: Feature Toggle - ¿Tiene definido el nombre del flag si va a medias?",Azul,Bloque 1: Criterios Salud,Criterio
+"Criterio 4: Validación en Prod - ¿Los AC se comprueban tras Dark Launch?",Azul,Bloque 1: Criterios Salud,Criterio
+"Historia #1 Compras (Dahua/Imou): 🟡 Requiere Re-slice (>3d, Vertical, Toggle: flags.comprasModule)",Amarillo,Bloque 1: Evaluación,Diagnóstico
+"Historia #2 Órdenes de Trabajo: 🟡 Requiere Re-slice (~2d, Vertical, Toggle: flags.ordenesTrabajoV2)",Amarillo,Bloque 1: Evaluación,Diagnóstico
+"Historia #3 Dashboard Finanzas: 🔴 Muy Grande / Riesgosa (>5d, Parcial, Toggle sin definir)",Rojo,Bloque 1: Evaluación,Diagnóstico
+"Historia #4 Cotización WhatsApp/PDF: 🟢 Lista para TBD (<1d, Vertical, Sin toggle, AC inmediato)",Verde,Bloque 1: Evaluación,Diagnóstico
+"Anti-patrón: Slice Horizontal - Partir por capas técnicas (Sprint 1 DB, Sprint 2 API, Sprint 3 UI)",Rojo,Bloque 2: Slicing,Concepto
+"Buena Práctica: Slice Vertical - Pastel de capas finas (BD + API + UI mínima funcional en 1 día)",Verde,Bloque 2: Slicing,Concepto
+"Técnica 1: Slice por Operación (CRUD) - Primero POST para captura; luego listados y edición",Azul,Bloque 2: Técnicas,Técnica
+"Técnica 2: Slice por Regla de Negocio - Primero cálculo directo sin descuentos; luego IVA/márgenes",Azul,Bloque 2: Técnicas,Técnica
+"Técnica 3: Slice por UX (Camino Feliz) - Construir primero el flujo exitoso; luego errores complejos",Azul,Bloque 2: Técnicas,Técnica
+"Técnica 4: Slice por Feature Toggle - Esqueleto visible solo para testers vía parámetro ff_x=true",Morado,Bloque 2: Técnicas,Técnica
+"Compras Inc 1 (Día 1): Modelo Prisma Compra + POST /compras con validación DTO",Azul,Bloque 3: Slices,Slice 1
+"Compras Inc 2 (Día 2): Pantalla /compras oculta en Sidebar tras toggle flags.comprasModule",Azul,Bloque 3: Slices,Slice 2
+"Compras Inc 3 (Día 3): Formulario con selección de cámaras Dahua e incremento dinámico de stock",Azul,Bloque 3: Slices,Slice 3
+"OT Inc 1 (Día 1): Endpoint POST /cotizaciones/:id/generar-ot (valida estado APROBADA)",Naranja,Bloque 3: Slices,Slice 1
+"OT Inc 2 (Día 2): Botón 'Generar OT' en modal de cotización condicionado por flag",Naranja,Bloque 3: Slices,Slice 2
+"OT Inc 3 (Día 3): Asignación de técnico responsable y cambio de estado a EN_PROCESO",Naranja,Bloque 3: Slices,Slice 3
+"Finanzas Inc 1 (Día 1): Endpoint /finanzas/kpis con suma agregada de cotizaciones aprobadas",Amarillo,Bloque 3: Slices,Slice 1
+"Finanzas Inc 2 (Día 2): Widget en Home envuelto en ErrorBoundary y Feature Flag",Amarillo,Bloque 3: Slices,Slice 2
+"Finanzas Inc 3 (Día 3): Cálculo de egresos de compras para margen neto real",Amarillo,Bloque 3: Slices,Slice 3
+"🎯 Sprint Goal TBD: Generar OT desde cotizaciones y enviar por WhatsApp, aunque compras esté en toggle",Morado,Bloque 4: Sprint Flow,Sprint Goal
+"Día 1-2: Backend OT + Botón WhatsApp Cotizaciones + Prisma Compra/Detalle (Merge #1)",Azul,Bloque 4: Sprint Flow,Timeline
+"Día 3-4: UI Modal OT condicionado + Pantalla Dark Compras con formulario base",Amarillo,Bloque 4: Sprint Flow,Timeline
+"Día 5+: Pruebas con técnicos en tablets + Release definitivo flags.ordenesTrabajoV2 + Demo en Prod",Verde,Bloque 4: Sprint Flow,Timeline
+"DoR 1: Tamaño ≤ 1 Día - Sliceada para que cada PR se integre en menos de 24 horas",Verde,Bloque 5: DoR,Definition of Ready
+"DoR 2: Acceptance Criteria en Producción - Verificables una vez desplegado a main",Verde,Bloque 5: DoR,Definition of Ready
+"DoR 3: Feature Toggle Declarado - Nombre explícito del flag si la función viaja a medias",Verde,Bloque 5: DoR,Definition of Ready
+"DoR 4: Sin Dependencias Externas - Cero bloqueos de credenciales o contratos de terceros",Verde,Bloque 5: DoR,Definition of Ready
+"DoR 5: Validación Comprendida - PO y Developers saben cómo probar el camino feliz",Verde,Bloque 5: DoR,Definition of Ready
+"Acción 1: Filtro Pre-Planning - Evaluar historias con los 4 criterios antes de presentarlas",Verde,Bloque 5: Acciones,Compromiso
+"Acción 2: Sprint Goal con Toggle - Especificar siempre qué función queda activa y cuál oculta",Verde,Bloque 5: Acciones,Compromiso
+"Acción 3: Merge Día 1 o 2 - Primer incremento del Sprint Backlog integrado en las primeras 48h",Verde,Bloque 5: Acciones,Compromiso

@@ -20,6 +20,45 @@ model Usuario {
 }
 
 // -------------------------------------------------------------
+// Módulo: Configuración de Empresa
+// -------------------------------------------------------------
+model EmpresaConfig {
+  id                    String   @id @default("default")
+  nombreComercial       String   @default("SegurityMZ")
+  razonSocial           String?
+  identificacionFiscal  String?
+  slogan                String?  @default("Seguridad Electrónica, CCTV e Instalaciones Profesionales")
+  telefono              String?  @default("+57 323 231 0187")
+  whatsapp              String?  @default("+57 323 231 0187")
+  email                 String?  @default("giraldojose814@gmail.com")
+  direccion             String?
+  ciudad                String?
+  logoUrl               String?  @db.Text
+  moneda                String   @default("COP")
+  locale                String   @default("es-CO")
+
+  // Datos Bancarios / Pago
+  banco                 String?
+  tipoCuenta            String?
+  numeroCuenta          String?
+  titularCuenta         String?
+  documentoTitular      String?
+
+  // Parámetros Comerciales por Defecto
+  porcentajeIvaDefault  Decimal  @default(19.00) @db.Decimal(5, 2)
+  ivaModoDefault        CotizacionIvaModo @default(INCLUIDO)
+  validezDiasDefault    Int      @default(15)
+  formaPagoDefault      String?  @default("50% al aprobar la cotización / 50% al entregar.")
+  tiempoEjecucionDefault String? @default("2 a 3 días hábiles tras aprobación.")
+  garantiaDefault       String?  @default("12 meses de garantía directa por defectos de fábrica e instalación.")
+  nombreAsesorDefault   String?  @default("ING. JHARDIHER JOSE GIRALDO MUÑOZ")
+  cargoAsesorDefault    String?  @default("Representante Técnico & Comercial")
+
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
+
+// -------------------------------------------------------------
 // Módulo: Clientes y Proveedores
 // -------------------------------------------------------------
 enum ClienteStatus {
@@ -45,6 +84,9 @@ model Cliente {
   cotizaciones  Cotizacion[]
   instalaciones Instalacion[]
   ordenTrabajos OrdenTrabajo[]
+
+  @@index([deletedAt, createdAt])
+  @@index([status, deletedAt])
 }
 
 model Proveedor {
@@ -65,6 +107,8 @@ model Proveedor {
   // Relaciones
   compras   Compra[]
   productos Producto[]
+
+  @@index([deletedAt, createdAt])
 }
 
 // -------------------------------------------------------------
@@ -152,6 +196,9 @@ model Producto {
   comprasDetalle      CompraDetalle[]
 
   @@unique([nombre, marcaId, modelo])
+  @@index([deletedAt, activo])
+  @@index([categoriaId, deletedAt])
+  @@index([marcaId, deletedAt])
 }
 
 // -------------------------------------------------------------
@@ -170,25 +217,49 @@ enum CotizacionDetalleTipo {
   SERVICIO
 }
 
+enum CotizacionTipoDocumento {
+  COTIZACION
+  PROFORMA
+  CUENTA_COBRO
+}
+
+enum CotizacionIvaModo {
+  EXENTO
+  INCLUIDO
+  DISCRIMINADO
+}
+
 model Cotizacion {
-  id            String           @id @default(uuid())
-  folio         String           @unique // Número correlativo de cotización (ej: COT-2026-0001)
-  clienteId     String
-  fecha         DateTime         @default(now())
-  estado        CotizacionEstado @default(BORRADOR)
-  observaciones String?          @db.Text
-  subtotal      Decimal          @db.Decimal(10, 2)
-  descuento     Decimal          @default(0.00) @db.Decimal(10, 2)
-  total         Decimal          @db.Decimal(10, 2)
-  deletedAt     DateTime?
-  createdAt     DateTime         @default(now())
-  updatedAt     DateTime         @updatedAt
+  id              String                  @id @default(uuid())
+  folio           String                  @unique // Número correlativo de cotización (ej: COT-2026-0001)
+  clienteId       String
+  fecha           DateTime                @default(now())
+  estado          CotizacionEstado        @default(BORRADOR)
+  tipoDocumento   CotizacionTipoDocumento @default(COTIZACION)
+  validezDias     Int                     @default(15)
+  formaPago       String?
+  tiempoEjecucion String?
+  garantiaTexto   String?
+  ivaModo         CotizacionIvaModo       @default(INCLUIDO)
+  porcentajeIva   Decimal                 @default(0.00) @db.Decimal(5, 2)
+  impuesto        Decimal                 @default(0.00) @db.Decimal(10, 2)
+  observaciones   String?                 @db.Text
+  subtotal        Decimal                 @db.Decimal(10, 2)
+  descuento       Decimal                 @default(0.00) @db.Decimal(10, 2)
+  total           Decimal                 @db.Decimal(10, 2)
+  deletedAt       DateTime?
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
 
   // Relaciones
   cliente       Cliente             @relation(fields: [clienteId], references: [id])
   detalles      CotizacionDetalle[]
   instalaciones Instalacion[]
   ordenTrabajo  OrdenTrabajo?
+
+  @@index([deletedAt, fecha])
+  @@index([estado, deletedAt])
+  @@index([clienteId, deletedAt])
 }
 
 model CotizacionDetalle {
@@ -358,6 +429,10 @@ model OrdenTrabajo {
   cotizacion Cotizacion              @relation(fields: [cotizacionId], references: [id])
   cliente    Cliente                 @relation(fields: [clienteId], references: [id])
   evidencias OrdenTrabajoEvidencia[]
+
+  @@index([deletedAt, createdAt])
+  @@index([estado, deletedAt])
+  @@index([clienteId, deletedAt])
 }
 
 model OrdenTrabajoEvidencia {

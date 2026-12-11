@@ -18,7 +18,12 @@ export declare class AuthController {
     }>;
     refresh(req: Request, res: Response): Promise<{
         accessToken: string;
+        user: {
+            id: string;
+            email: string;
+            nombre: string;
+        };
     }>;
     logout(req: Request, res: Response): Promise<void>;
-    getMe(req: Request): Promise<Express.User | undefined>;
+    getMe(req: Request): Express.User | undefined;
 }

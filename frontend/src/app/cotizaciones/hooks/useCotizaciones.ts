@@ -1,34 +1,41 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { toast } from 'sonner';
 import {
   cotizacionesService,
   Cotizacion,
   CotizacionEstado,
-  CreateCotizacionPayload,
-  UpdateCotizacionPayload,
 } from '@/services/cotizaciones.service';
 import { clientesService, Cliente } from '@/services/clientes.service';
-import { productosService, Producto } from '@/services/productos.service';
+import { getErrorMessage } from '@/lib/utils';
 
-export function useCotizaciones() {
+export function useCotizaciones(initialEstado: CotizacionEstado | '' = '') {
   const [cotizaciones, setCotizaciones] = useState<Cotizacion[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  // Filtros y paginación
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [selectedClienteId, setSelectedClienteId] = useState('');
-  const [selectedEstado, setSelectedEstado] = useState<CotizacionEstado | ''>('');
+  const [selectedEstado, setSelectedEstado] = useState<CotizacionEstado | ''>(initialEstado);
   const [includeDeleted, setIncludeDeleted] = useState(false);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const [sortBy, setSortBy] = useState('createdAt');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
-  // Catálogos auxiliares
   const [clientes, setClientes] = useState<Cliente[]>([]);
-  const [productos, setProductos] = useState<Producto[]>([]);
-  const [catalogsLoading, setCatalogsLoading] = useState(false);
+  const isFirstMount = useRef(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+      if (!isFirstMount.current) {
+        setPage(1);
+      }
+      isFirstMount.current = false;
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   const fetchCotizaciones = useCallback(async () => {
     try {
@@ -36,7 +43,7 @@ export function useCotizaciones() {
       const res = await cotizacionesService.getAll({
         page,
         limit,
-        search: search.trim() || undefined,
+        search: debouncedSearch.trim() || undefined,
         clienteId: selectedClienteId || undefined,
         estado: selectedEstado || undefined,
         includeDeleted,
@@ -45,40 +52,58 @@ export function useCotizaciones() {
       });
       setCotizaciones(res.data);
       setTotal(res.total);
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Error al cargar cotizaciones');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Error al cargar cotizaciones'));
     } finally {
       setLoading(false);
     }
-  }, [page, limit, search, selectedClienteId, selectedEstado, includeDeleted, sortBy, sortOrder]);
+  }, [
+    page,
+    limit,
+    debouncedSearch,
+    selectedClienteId,
+    selectedEstado,
+    includeDeleted,
+    sortBy,
+    sortOrder,
+  ]);
 
-  const fetchCatalogs = useCallback(async () => {
+  const fetchClientes = useCallback(async () => {
     try {
-      setCatalogsLoading(true);
-      const [resClientes, resProductos] = await Promise.all([
-        clientesService.getAll({ limit: 100 }),
-        productosService.getAll({ limit: 200 }),
-      ]);
-      setClientes(resClientes.data);
-      setProductos(resProductos.data);
+      const res = await clientesService.getAll({ limit: 100, sortBy: 'nombre', sortOrder: 'asc' });
+      let list = [...res.data];
+      if (res.total > list.length) {
+        const pages = Math.ceil(res.total / 100);
+        const extra = await Promise.all(
+          Array.from({ length: pages - 1 }, (_, i) =>
+            clientesService.getAll({ page: i + 2, limit: 100, sortBy: 'nombre', sortOrder: 'asc' })
+          )
+        );
+        for (const r of extra) list = list.concat(r.data);
+      }
+      setClientes(list);
     } catch (err) {
-      console.error('Error al cargar catálogos auxiliares', err);
-    } finally {
-      setCatalogsLoading(false);
+      console.error('Error al cargar clientes', err);
     }
   }, []);
 
   useEffect(() => {
-    fetchCotizaciones();
+    const timer = setTimeout(() => {
+      void fetchCotizaciones();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [fetchCotizaciones]);
 
   useEffect(() => {
-    fetchCatalogs();
-  }, [fetchCatalogs]);
+    const timer = setTimeout(() => {
+      void fetchClientes();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [fetchClientes]);
 
   const toggleSort = (field: string) => {
     if (sortBy === field) {
-      setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
+      setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
     } else {
       setSortBy(field);
       setSortOrder('asc');
@@ -86,38 +111,14 @@ export function useCotizaciones() {
     setPage(1);
   };
 
-  const handleCreate = async (payload: CreateCotizacionPayload): Promise<boolean> => {
-    try {
-      await cotizacionesService.create(payload);
-      toast.success('Cotización creada exitosamente');
-      fetchCotizaciones();
-      return true;
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Error al crear cotización');
-      return false;
-    }
-  };
-
-  const handleUpdate = async (id: string, payload: UpdateCotizacionPayload): Promise<boolean> => {
-    try {
-      await cotizacionesService.update(id, payload);
-      toast.success('Cotización actualizada exitosamente');
-      fetchCotizaciones();
-      return true;
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Error al actualizar cotización');
-      return false;
-    }
-  };
-
   const handleChangeEstado = async (id: string, estado: CotizacionEstado): Promise<boolean> => {
     try {
       await cotizacionesService.changeEstado(id, estado);
-      toast.success(`Estado cambiado a ${estado}`);
-      fetchCotizaciones();
+      toast.success(`Estado actualizado a ${estado}`);
+      void fetchCotizaciones();
       return true;
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Error al cambiar estado');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Error al cambiar estado'));
       return false;
     }
   };
@@ -126,10 +127,10 @@ export function useCotizaciones() {
     try {
       const nueva = await cotizacionesService.duplicate(id);
       toast.success(`Cotización duplicada como ${nueva.folio}`);
-      fetchCotizaciones();
+      void fetchCotizaciones();
       return true;
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Error al duplicar cotización');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Error al duplicar cotización'));
       return false;
     }
   };
@@ -137,11 +138,11 @@ export function useCotizaciones() {
   const handleDelete = async (id: string): Promise<boolean> => {
     try {
       await cotizacionesService.delete(id);
-      toast.success('Cotización eliminada de forma lógica');
-      fetchCotizaciones();
+      toast.success('Cotización desactivada correctamente');
+      void fetchCotizaciones();
       return true;
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Error al eliminar cotización');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Error al eliminar cotización'));
       return false;
     }
   };
@@ -150,10 +151,10 @@ export function useCotizaciones() {
     try {
       await cotizacionesService.restore(id);
       toast.success('Cotización restaurada exitosamente');
-      fetchCotizaciones();
+      void fetchCotizaciones();
       return true;
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Error al restaurar cotización');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Error al restaurar cotización'));
       return false;
     }
   };
@@ -165,23 +166,31 @@ export function useCotizaciones() {
     search,
     setSearch,
     selectedClienteId,
-    setSelectedClienteId,
+    setSelectedClienteId: (id: string) => {
+      setSelectedClienteId(id);
+      setPage(1);
+    },
     selectedEstado,
-    setSelectedEstado,
+    setSelectedEstado: (est: CotizacionEstado | '') => {
+      setSelectedEstado(est);
+      setPage(1);
+    },
     includeDeleted,
-    setIncludeDeleted,
+    setIncludeDeleted: (val: boolean) => {
+      setIncludeDeleted(val);
+      setPage(1);
+    },
     page,
     setPage,
     limit,
-    setLimit,
+    setLimit: (val: number) => {
+      setLimit(val);
+      setPage(1);
+    },
     sortBy,
     sortOrder,
     toggleSort,
     clientes,
-    productos,
-    catalogsLoading,
-    handleCreate,
-    handleUpdate,
     handleChangeEstado,
     handleDuplicate,
     handleDelete,

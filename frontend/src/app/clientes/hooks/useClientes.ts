@@ -1,13 +1,14 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { toast } from 'sonner';
 import { clientesService, Cliente, ClienteStatus, CreateClienteInput, UpdateClienteInput } from '@/services/clientes.service';
 import { useTableState } from '@/hooks/useTableState';
+import { getErrorMessage } from '@/lib/utils';
 
 export function useClientes() {
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState<ClienteStatus | undefined>(undefined);
+  const [statusFilter, setStatusFilterState] = useState<ClienteStatus | undefined>(undefined);
 
   const {
     search,
@@ -25,11 +26,25 @@ export function useClientes() {
     toggleSort,
   } = useTableState({ initialSortBy: 'nombre' });
 
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const isFirstMount = useRef(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+      if (!isFirstMount.current) {
+        setPage(1);
+      }
+      isFirstMount.current = false;
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [search, setPage]);
+
   const loadClientes = useCallback(async () => {
     setLoading(true);
     try {
       const response = await clientesService.getAll({
-        search: search.trim() || undefined,
+        search: debouncedSearch.trim() || undefined,
         page,
         limit,
         sortBy,
@@ -39,36 +54,28 @@ export function useClientes() {
       });
       setClientes(response.data);
       setTotal(response.total);
-    } catch (err: any) {
-      toast.error(err.message || 'Error al cargar clientes');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Error al cargar clientes'));
     } finally {
       setLoading(false);
     }
-  }, [search, page, limit, sortBy, sortOrder, statusFilter, includeDeleted]);
+  }, [debouncedSearch, page, limit, sortBy, sortOrder, statusFilter, includeDeleted]);
 
-  // Debounced search trigger
   useEffect(() => {
-    const delayDebounce = setTimeout(() => {
-      setPage(1);
-      loadClientes();
-    }, 400);
-
-    return () => clearTimeout(delayDebounce);
-  }, [search, statusFilter, includeDeleted, sortBy, sortOrder, limit]);
-
-  // Direct fetch trigger for pagination page changes
-  useEffect(() => {
-    loadClientes();
-  }, [page]);
+    const timer = setTimeout(() => {
+      void loadClientes();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [loadClientes]);
 
   const handleCreate = async (data: CreateClienteInput) => {
     try {
       await clientesService.create(data);
       toast.success('Cliente creado correctamente');
-      loadClientes();
+      void loadClientes();
       return true;
-    } catch (err: any) {
-      toast.error(err.message || 'Error al crear el cliente');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Error al crear el cliente'));
       return false;
     }
   };
@@ -77,10 +84,10 @@ export function useClientes() {
     try {
       await clientesService.update(id, data);
       toast.success('Cliente actualizado correctamente');
-      loadClientes();
+      void loadClientes();
       return true;
-    } catch (err: any) {
-      toast.error(err.message || 'Error al actualizar el cliente');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Error al actualizar el cliente'));
       return false;
     }
   };
@@ -88,11 +95,11 @@ export function useClientes() {
   const handleDelete = async (id: string) => {
     try {
       await clientesService.delete(id);
-      toast.success('Cliente eliminado (soft delete) correctamente');
-      loadClientes();
+      toast.success('Cliente desactivado correctamente');
+      void loadClientes();
       return true;
-    } catch (err: any) {
-      toast.error(err.message || 'Error al eliminar el cliente');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Error al eliminar el cliente'));
       return false;
     }
   };
@@ -101,10 +108,10 @@ export function useClientes() {
     try {
       await clientesService.restore(id);
       toast.success('Cliente restaurado correctamente');
-      loadClientes();
+      void loadClientes();
       return true;
-    } catch (err: any) {
-      toast.error(err.message || 'Error al restaurar el cliente');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Error al restaurar el cliente'));
       return false;
     }
   };
@@ -118,15 +125,24 @@ export function useClientes() {
     page,
     setPage,
     limit,
-    setLimit,
+    setLimit: (val: number) => {
+      setLimit(val);
+      setPage(1);
+    },
     sortBy,
     setSortBy,
     sortOrder,
     setSortOrder,
     statusFilter,
-    setStatusFilter,
+    setStatusFilter: (val: ClienteStatus | undefined) => {
+      setStatusFilterState(val);
+      setPage(1);
+    },
     includeDeleted,
-    setIncludeDeleted,
+    setIncludeDeleted: (val: boolean) => {
+      setIncludeDeleted(val);
+      setPage(1);
+    },
     toggleSort,
     handleCreate,
     handleUpdate,

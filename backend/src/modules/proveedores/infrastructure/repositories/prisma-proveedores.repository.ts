@@ -155,7 +155,7 @@ export class PrismaProveedoresRepository implements IProveedoresRepository {
     return this.toEntity(restored);
   }
 
-  private toEntity(dbProveedor: any): Proveedor {
+  private toEntity(dbProveedor: Prisma.ProveedorGetPayload<object>): Proveedor {
     return {
       id: dbProveedor.id,
       nombre: dbProveedor.nombre,

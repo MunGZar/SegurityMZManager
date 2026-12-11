@@ -12,6 +12,7 @@ export declare class PrismaCotizacionesRepository implements ICotizacionesReposi
     create(data: CreateCotizacionDto & {
         folio: string;
         subtotal: number;
+        impuesto: number;
         total: number;
     }): Promise<CotizacionConDetalles>;
     findAll(query: GetCotizacionesQueryDto): Promise<PaginatedCotizaciones>;
@@ -19,6 +20,7 @@ export declare class PrismaCotizacionesRepository implements ICotizacionesReposi
     findByFolio(folio: string): Promise<CotizacionConDetalles | null>;
     update(id: string, data: UpdateCotizacionDto & {
         subtotal?: number;
+        impuesto?: number;
         total?: number;
     }): Promise<CotizacionConDetalles>;
     changeEstado(id: string, estado: CotizacionEstado): Promise<CotizacionConDetalles>;

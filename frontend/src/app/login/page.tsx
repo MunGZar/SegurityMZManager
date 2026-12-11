@@ -1,9 +1,11 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
+import { Lock, Mail, AlertCircle } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 
 const loginSchema = z.object({
@@ -14,9 +16,16 @@ const loginSchema = z.object({
 type LoginFormValues = z.infer<typeof loginSchema>;
 
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { login, isAuthenticated, isLoading } = useAuth();
+  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!isLoading && isAuthenticated) {
+      router.replace('/');
+    }
+  }, [isLoading, isAuthenticated, router]);
 
   const {
     register,
@@ -35,103 +44,106 @@ export default function LoginPage() {
     setIsSubmitting(true);
     try {
       await login(data.email, data.password);
-    } catch (err: any) {
-      setError(err.message || 'Credenciales incorrectas');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Credenciales incorrectas');
+    } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <div className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-slate-950 px-4">
-      {/* Glow ambiental de fondo */}
-      <div className="absolute top-1/4 left-1/4 h-[300px] w-[300px] -translate-x-1/2 rounded-full bg-blue-500/10 blur-[100px] pointer-events-none"></div>
-      <div className="absolute bottom-1/4 right-1/4 h-[300px] w-[300px] translate-x-1/2 rounded-full bg-cyan-500/10 blur-[100px] pointer-events-none"></div>
+    <div className="relative flex min-h-screen w-full items-center justify-center bg-zinc-950 px-4">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(59,130,246,0.08),transparent_55%)]" />
 
-      <div className="z-10 w-full max-w-md">
-        <div className="mb-8 text-center">
-          <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-tr from-blue-600 to-cyan-500 text-white shadow-lg shadow-blue-500/20">
-            {/* SVG del Escudo / Seguridad */}
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="h-6 w-6">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
-            </svg>
-          </div>
-          <h1 className="mt-4 text-2xl font-bold tracking-tight text-white sm:text-3xl">
-            SegurityMZ Manager
+      <div className="relative z-10 w-full max-w-md space-y-6">
+        <div className="text-center space-y-2">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/images/logo1.svg"
+            alt="SegurityMZ"
+            className="mx-auto h-16 w-16 object-contain drop-shadow-md"
+          />
+          <h1 className="text-2xl font-semibold tracking-tight text-zinc-100">
+            Segurity<span className="text-sky-400">MZ</span> Manager
           </h1>
-          <p className="mt-2 text-sm text-slate-400">
-            Administración y Gestión de Cámaras de Seguridad
+          <p className="text-sm text-zinc-400">
+            Quotes &amp; Systems · Gestión Comercial y Operaciones
           </p>
         </div>
 
-        {/* Tarjeta de login con Glassmorphism */}
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-8 shadow-2xl backdrop-blur-xl">
-          <h2 className="mb-6 text-xl font-semibold text-white">
-            Iniciar sesión
-          </h2>
+        <div className="rounded-xl border border-zinc-800/90 bg-zinc-900/70 p-6 sm:p-8 shadow-2xl">
+          <div className="mb-6">
+            <h2 className="text-base font-semibold text-zinc-100">Iniciar sesión</h2>
+            <p className="text-xs text-zinc-400 mt-0.5">
+              Ingresa tus credenciales administrativas para acceder al panel.
+            </p>
+          </div>
 
           {error && (
-            <div className="mb-6 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400">
-              <div className="flex items-center gap-2">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="h-5 w-5 shrink-0">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
-                </svg>
-                <span>{error}</span>
-              </div>
+            <div className="mb-5 flex items-center gap-2.5 rounded-lg border border-red-500/30 bg-red-950/40 px-3.5 py-2.5 text-xs text-red-300">
+              <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
+              <span>{error}</span>
             </div>
           )}
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
-            <div>
-              <label htmlFor="email" className="block text-sm font-medium text-slate-300">
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            <div className="space-y-1.5">
+              <label htmlFor="email" className="block text-xs font-medium text-zinc-300">
                 Correo electrónico
               </label>
-              <input
-                id="email"
-                type="email"
-                disabled={isSubmitting}
-                className={`mt-1 block w-full rounded-lg border bg-slate-950/50 px-3 py-2 text-white placeholder-slate-500 shadow-sm transition-all focus:outline-none focus:ring-2 ${
-                  errors.email
-                    ? 'border-red-500 focus:border-red-500 focus:ring-red-500/20'
-                    : 'border-slate-800 focus:border-blue-500 focus:ring-blue-500/20'
-                }`}
-                placeholder="ejemplo@seguritymz.com"
-                {...register('email')}
-              />
+              <div className="relative">
+                <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+                <input
+                  id="email"
+                  type="email"
+                  disabled={isSubmitting}
+                  placeholder="admin@seguritymz.com"
+                  className={`h-10 w-full rounded-lg border bg-zinc-950/90 pl-9 pr-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 transition-colors ${
+                    errors.email
+                      ? 'border-red-500/60 focus:border-red-500 focus:ring-red-500/20'
+                      : 'border-zinc-800 focus:border-blue-500 focus:ring-blue-500/20'
+                  }`}
+                  {...register('email')}
+                />
+              </div>
               {errors.email && (
-                <p className="mt-1.5 text-xs text-red-400">{errors.email.message}</p>
+                <p className="text-xs text-red-400">{errors.email.message}</p>
               )}
             </div>
 
-            <div>
-              <label htmlFor="password" className="block text-sm font-medium text-slate-300">
+            <div className="space-y-1.5">
+              <label htmlFor="password" className="block text-xs font-medium text-zinc-300">
                 Contraseña
               </label>
-              <input
-                id="password"
-                type="password"
-                disabled={isSubmitting}
-                className={`mt-1 block w-full rounded-lg border bg-slate-950/50 px-3 py-2 text-white placeholder-slate-500 shadow-sm transition-all focus:outline-none focus:ring-2 ${
-                  errors.password
-                    ? 'border-red-500 focus:border-red-500 focus:ring-red-500/20'
-                    : 'border-slate-800 focus:border-blue-500 focus:ring-blue-500/20'
-                }`}
-                placeholder="••••••••"
-                {...register('password')}
-              />
+              <div className="relative">
+                <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+                <input
+                  id="password"
+                  type="password"
+                  disabled={isSubmitting}
+                  placeholder="••••••••"
+                  className={`h-10 w-full rounded-lg border bg-zinc-950/90 pl-9 pr-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 transition-colors ${
+                    errors.password
+                      ? 'border-red-500/60 focus:border-red-500 focus:ring-red-500/20'
+                      : 'border-zinc-800 focus:border-blue-500 focus:ring-blue-500/20'
+                  }`}
+                  {...register('password')}
+                />
+              </div>
               {errors.password && (
-                <p className="mt-1.5 text-xs text-red-400">{errors.password.message}</p>
+                <p className="text-xs text-red-400">{errors.password.message}</p>
               )}
             </div>
 
             <button
               type="submit"
               disabled={isSubmitting}
-              className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-lg transition-all hover:bg-blue-500 active:bg-blue-700 disabled:opacity-50"
+              className="mt-2 flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white shadow-sm hover:bg-blue-500 active:bg-blue-700 disabled:opacity-50 transition-colors cursor-pointer"
             >
               {isSubmitting ? (
                 <>
-                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>
-                  <span>Iniciando sesión...</span>
+                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                  <span>Verificando...</span>
                 </>
               ) : (
                 <span>Ingresar al sistema</span>
@@ -139,6 +151,10 @@ export default function LoginPage() {
             </button>
           </form>
         </div>
+
+        <p className="text-center text-[11px] text-zinc-600">
+          Acceso privado · SegurityMZ Manager
+        </p>
       </div>
     </div>
   );

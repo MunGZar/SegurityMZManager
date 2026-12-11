@@ -78,6 +78,13 @@ class CreateCotizacionDto {
     observaciones;
     descuento = 0;
     estado = client_1.CotizacionEstado.BORRADOR;
+    tipoDocumento = client_1.CotizacionTipoDocumento.COTIZACION;
+    validezDias = 15;
+    formaPago;
+    tiempoEjecucion;
+    garantiaTexto;
+    ivaModo = client_1.CotizacionIvaModo.INCLUIDO;
+    porcentajeIva = 0;
     detalles;
 }
 exports.CreateCotizacionDto = CreateCotizacionDto;
@@ -115,6 +122,60 @@ __decorate([
     (0, class_validator_1.IsOptional)(),
     __metadata("design:type", String)
 ], CreateCotizacionDto.prototype, "estado", void 0);
+__decorate([
+    (0, swagger_1.ApiPropertyOptional)({
+        enum: client_1.CotizacionTipoDocumento,
+        default: client_1.CotizacionTipoDocumento.COTIZACION,
+    }),
+    (0, class_validator_1.IsEnum)(client_1.CotizacionTipoDocumento),
+    (0, class_validator_1.IsOptional)(),
+    __metadata("design:type", String)
+], CreateCotizacionDto.prototype, "tipoDocumento", void 0);
+__decorate([
+    (0, swagger_1.ApiPropertyOptional)({ default: 15 }),
+    (0, class_transformer_1.Type)(() => Number),
+    (0, class_validator_1.IsInt)(),
+    (0, class_validator_1.Min)(1),
+    (0, class_validator_1.Max)(365),
+    (0, class_validator_1.IsOptional)(),
+    __metadata("design:type", Number)
+], CreateCotizacionDto.prototype, "validezDias", void 0);
+__decorate([
+    (0, swagger_1.ApiPropertyOptional)(),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.IsOptional)(),
+    __metadata("design:type", String)
+], CreateCotizacionDto.prototype, "formaPago", void 0);
+__decorate([
+    (0, swagger_1.ApiPropertyOptional)(),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.IsOptional)(),
+    __metadata("design:type", String)
+], CreateCotizacionDto.prototype, "tiempoEjecucion", void 0);
+__decorate([
+    (0, swagger_1.ApiPropertyOptional)(),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.IsOptional)(),
+    __metadata("design:type", String)
+], CreateCotizacionDto.prototype, "garantiaTexto", void 0);
+__decorate([
+    (0, swagger_1.ApiPropertyOptional)({
+        enum: client_1.CotizacionIvaModo,
+        default: client_1.CotizacionIvaModo.INCLUIDO,
+    }),
+    (0, class_validator_1.IsEnum)(client_1.CotizacionIvaModo),
+    (0, class_validator_1.IsOptional)(),
+    __metadata("design:type", String)
+], CreateCotizacionDto.prototype, "ivaModo", void 0);
+__decorate([
+    (0, swagger_1.ApiPropertyOptional)({ default: 0 }),
+    (0, class_transformer_1.Type)(() => Number),
+    (0, class_validator_1.IsNumber)(),
+    (0, class_validator_1.Min)(0),
+    (0, class_validator_1.Max)(100),
+    (0, class_validator_1.IsOptional)(),
+    __metadata("design:type", Number)
+], CreateCotizacionDto.prototype, "porcentajeIva", void 0);
 __decorate([
     (0, swagger_1.ApiProperty)({
         type: [CreateCotizacionDetalleDto],

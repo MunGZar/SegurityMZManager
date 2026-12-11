@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { OrdenTrabajo, OrdenTrabajoEstado } from '@/services/ordenes-trabajo.service';
 import { Modal } from '@/components/shared/Modal';
 import { Button } from '@/components/ui/button';
-import { RefreshCw, CheckCircle, Clock, AlertTriangle } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 
 interface ChangeEstadoOrdenModalProps {
   isOpen: boolean;
@@ -17,14 +17,14 @@ export function ChangeEstadoOrdenModal({
   orden,
   onSubmit,
 }: ChangeEstadoOrdenModalProps) {
+  const [prevOrdenId, setPrevOrdenId] = useState<string | null>(null);
   const [estado, setEstado] = useState<OrdenTrabajoEstado>('PENDIENTE');
   const [submitting, setSubmitting] = useState(false);
 
-  React.useEffect(() => {
-    if (orden) {
-      setEstado(orden.estado);
-    }
-  }, [orden]);
+  if (orden && orden.id !== prevOrdenId) {
+    setPrevOrdenId(orden.id);
+    setEstado(orden.estado);
+  }
 
   if (!orden) return null;
 

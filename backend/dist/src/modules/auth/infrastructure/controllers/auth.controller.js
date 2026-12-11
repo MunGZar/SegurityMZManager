@@ -21,6 +21,18 @@ const refresh_token_use_case_1 = require("../../application/use-cases/refresh-to
 const login_dto_1 = require("../../application/dtos/login.dto");
 const jwt_auth_guard_1 = require("../guards/jwt-auth.guard");
 const jwt_refresh_guard_1 = require("../guards/jwt-refresh.guard");
+const throttler_1 = require("@nestjs/throttler");
+const REFRESH_COOKIE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
+function getRefreshCookieOptions() {
+    const isProd = process.env.NODE_ENV === 'production';
+    return {
+        httpOnly: true,
+        secure: isProd,
+        sameSite: isProd ? 'none' : 'lax',
+        path: '/',
+        maxAge: REFRESH_COOKIE_MAX_AGE,
+    };
+}
 let AuthController = class AuthController {
     loginUseCase;
     logoutUseCase;
@@ -32,12 +44,7 @@ let AuthController = class AuthController {
     }
     async login(dto, res) {
         const result = await this.loginUseCase.execute(dto);
-        res.cookie('refreshToken', result.refreshToken, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: 'strict',
-            maxAge: 7 * 24 * 60 * 60 * 1000,
-        });
+        res.cookie('refreshToken', result.refreshToken, getRefreshCookieOptions());
         return {
             accessToken: result.accessToken,
             user: result.user,
@@ -46,28 +53,25 @@ let AuthController = class AuthController {
     async refresh(req, res) {
         const user = req.user;
         const result = await this.refreshTokenUseCase.execute(user.id, user.refreshToken);
-        res.cookie('refreshToken', result.refreshToken, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: 'strict',
-            maxAge: 7 * 24 * 60 * 60 * 1000,
-        });
+        res.cookie('refreshToken', result.refreshToken, getRefreshCookieOptions());
         return {
             accessToken: result.accessToken,
+            user: result.user,
         };
     }
     async logout(req, res) {
         const user = req.user;
         await this.logoutUseCase.execute(user.id);
-        res.clearCookie('refreshToken');
+        res.clearCookie('refreshToken', getRefreshCookieOptions());
     }
-    async getMe(req) {
+    getMe(req) {
         return req.user;
     }
 };
 exports.AuthController = AuthController;
 __decorate([
     (0, common_1.Post)('login'),
+    (0, throttler_1.Throttle)({ default: { limit: 10, ttl: 60000 } }),
     (0, common_1.HttpCode)(common_1.HttpStatus.OK),
     (0, swagger_1.ApiOperation)({ summary: 'Iniciar sesión con correo y contraseña' }),
     (0, swagger_1.ApiResponse)({
@@ -83,6 +87,7 @@ __decorate([
 ], AuthController.prototype, "login", null);
 __decorate([
     (0, common_1.Post)('refresh'),
+    (0, throttler_1.Throttle)({ default: { limit: 30, ttl: 60000 } }),
     (0, common_1.UseGuards)(jwt_refresh_guard_1.JwtRefreshGuard),
     (0, common_1.HttpCode)(common_1.HttpStatus.OK),
     (0, swagger_1.ApiOperation)({
@@ -126,7 +131,7 @@ __decorate([
     __param(0, (0, common_1.Req)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [Object]),
-    __metadata("design:returntype", Promise)
+    __metadata("design:returntype", void 0)
 ], AuthController.prototype, "getMe", null);
 exports.AuthController = AuthController = __decorate([
     (0, swagger_1.ApiTags)('Autenticación'),

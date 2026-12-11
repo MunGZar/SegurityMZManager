@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { PrismaModule } from './prisma/prisma.module';
@@ -11,12 +13,21 @@ import { CategoriasModule } from './modules/categorias/infrastructure/categorias
 import { ProductosModule } from './modules/productos/infrastructure/productos.module';
 import { CotizacionesModule } from './modules/cotizaciones/infrastructure/cotizaciones.module';
 import { OrdenesTrabajoModule } from './modules/ordenes-trabajo/infrastructure/ordenes-trabajo.module';
+import { DashboardModule } from './modules/dashboard/infrastructure/dashboard.module';
+import { EmpresaModule } from './modules/empresa/infrastructure/empresa.module';
+import { UploadsModule } from './modules/uploads/infrastructure/uploads.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
     }),
+    ThrottlerModule.forRoot([
+      {
+        ttl: 60000,
+        limit: 120,
+      },
+    ]),
     PrismaModule,
     ClientesModule,
     AuthModule,
@@ -26,8 +37,17 @@ import { OrdenesTrabajoModule } from './modules/ordenes-trabajo/infrastructure/o
     ProductosModule,
     CotizacionesModule,
     OrdenesTrabajoModule,
+    DashboardModule,
+    EmpresaModule,
+    UploadsModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
+  ],
 })
 export class AppModule {}

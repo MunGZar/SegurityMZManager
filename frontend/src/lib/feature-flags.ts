@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useSyncExternalStore } from 'react';
 
 /**
  * Utilidad de Feature Flags para SegurityMZ Manager.
@@ -43,15 +43,15 @@ export function isFeatureEnabled(flag: keyof FeatureFlags): boolean {
   return defaultFlags[flag] ?? false;
 }
 
+const subscribeNoop = () => () => {};
+
 /**
  * Hook de React para usar Feature Flags de forma reactiva y compatible con SSR en Next.js
  */
 export function useFeatureFlag(flag: keyof FeatureFlags): boolean {
-  const [enabled, setEnabled] = useState<boolean>(defaultFlags[flag] ?? false);
-
-  useEffect(() => {
-    setEnabled(isFeatureEnabled(flag));
-  }, [flag]);
-
-  return enabled;
+  return useSyncExternalStore(
+    subscribeNoop,
+    () => isFeatureEnabled(flag),
+    () => defaultFlags[flag] ?? false,
+  );
 }

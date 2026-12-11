@@ -58,7 +58,7 @@ export interface CreateProductoInput {
   proteccionIP?: string;
 }
 
-export interface UpdateProductoInput extends Partial<CreateProductoInput> {}
+export type UpdateProductoInput = Partial<CreateProductoInput>;
 
 export interface GetProductosParams {
   search?: string;

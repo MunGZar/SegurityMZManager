@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { OrdenTrabajo, UpdateOrdenTrabajoPayload, OrdenTrabajoEstado, OrdenTrabajoPrioridad } from '@/services/ordenes-trabajo.service';
 import { Modal } from '@/components/shared/Modal';
 import { Button } from '@/components/ui/button';
@@ -35,26 +35,25 @@ export function OrdenFormModal({
   const [garantiaMeses, setGarantiaMeses] = useState(12);
   const [fechaEntrega, setFechaEntrega] = useState('');
 
+  const [prevOrdenId, setPrevOrdenId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    if (orden) {
-      setFechaProgramada(orden.fechaProgramada ? new Date(orden.fechaProgramada).toISOString().split('T')[0] : '');
-      setHoraProgramada(orden.horaProgramada || '');
-      setPrioridad(orden.prioridad || 'MEDIA');
-      setEstado(orden.estado || 'PENDIENTE');
-      setDireccion(orden.direccion || '');
-      setObservaciones(orden.observaciones || '');
-
-      setObservacionesTecnicas(orden.observacionesTecnicas || '');
-      setSerialesEquipos(orden.serialesEquipos || '');
-      setUsuarioDvr(orden.usuarioDvr || '');
-      setPasswordDvrEncrypted(orden.passwordDvrEncrypted || '');
-      setDireccionIp(orden.direccionIp || '');
-      setGarantiaMeses(orden.garantiaMeses !== undefined ? orden.garantiaMeses : 12);
-      setFechaEntrega(orden.fechaEntrega ? new Date(orden.fechaEntrega).toISOString().split('T')[0] : '');
-    }
-  }, [orden]);
+  if (orden && orden.id !== prevOrdenId) {
+    setPrevOrdenId(orden.id);
+    setFechaProgramada(orden.fechaProgramada ? new Date(orden.fechaProgramada).toISOString().split('T')[0] : '');
+    setHoraProgramada(orden.horaProgramada || '');
+    setPrioridad(orden.prioridad || 'MEDIA');
+    setEstado(orden.estado || 'PENDIENTE');
+    setDireccion(orden.direccion || '');
+    setObservaciones(orden.observaciones || '');
+    setObservacionesTecnicas(orden.observacionesTecnicas || '');
+    setSerialesEquipos(orden.serialesEquipos || '');
+    setUsuarioDvr(orden.usuarioDvr || '');
+    setPasswordDvrEncrypted(orden.passwordDvrEncrypted || '');
+    setDireccionIp(orden.direccionIp || '');
+    setGarantiaMeses(orden.garantiaMeses !== undefined ? orden.garantiaMeses : 12);
+    setFechaEntrega(orden.fechaEntrega ? new Date(orden.fechaEntrega).toISOString().split('T')[0] : '');
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

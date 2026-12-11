@@ -9,6 +9,8 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.AppModule = void 0;
 const common_1 = require("@nestjs/common");
 const config_1 = require("@nestjs/config");
+const core_1 = require("@nestjs/core");
+const throttler_1 = require("@nestjs/throttler");
 const app_controller_1 = require("./app.controller");
 const app_service_1 = require("./app.service");
 const prisma_module_1 = require("./prisma/prisma.module");
@@ -20,6 +22,9 @@ const categorias_module_1 = require("./modules/categorias/infrastructure/categor
 const productos_module_1 = require("./modules/productos/infrastructure/productos.module");
 const cotizaciones_module_1 = require("./modules/cotizaciones/infrastructure/cotizaciones.module");
 const ordenes_trabajo_module_1 = require("./modules/ordenes-trabajo/infrastructure/ordenes-trabajo.module");
+const dashboard_module_1 = require("./modules/dashboard/infrastructure/dashboard.module");
+const empresa_module_1 = require("./modules/empresa/infrastructure/empresa.module");
+const uploads_module_1 = require("./modules/uploads/infrastructure/uploads.module");
 let AppModule = class AppModule {
 };
 exports.AppModule = AppModule;
@@ -29,6 +34,12 @@ exports.AppModule = AppModule = __decorate([
             config_1.ConfigModule.forRoot({
                 isGlobal: true,
             }),
+            throttler_1.ThrottlerModule.forRoot([
+                {
+                    ttl: 60000,
+                    limit: 120,
+                },
+            ]),
             prisma_module_1.PrismaModule,
             clientes_module_1.ClientesModule,
             auth_module_1.AuthModule,
@@ -38,9 +49,18 @@ exports.AppModule = AppModule = __decorate([
             productos_module_1.ProductosModule,
             cotizaciones_module_1.CotizacionesModule,
             ordenes_trabajo_module_1.OrdenesTrabajoModule,
+            dashboard_module_1.DashboardModule,
+            empresa_module_1.EmpresaModule,
+            uploads_module_1.UploadsModule,
         ],
         controllers: [app_controller_1.AppController],
-        providers: [app_service_1.AppService],
+        providers: [
+            app_service_1.AppService,
+            {
+                provide: core_1.APP_GUARD,
+                useClass: throttler_1.ThrottlerGuard,
+            },
+        ],
     })
 ], AppModule);
 //# sourceMappingURL=app.module.js.map

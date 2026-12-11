@@ -9,5 +9,10 @@ export declare class RefreshTokenUseCase {
     execute(userId: string, refreshToken: string): Promise<{
         accessToken: string;
         refreshToken: string;
+        user: {
+            id: string;
+            email: string;
+            nombre: string;
+        };
     }>;
 }

@@ -1,7 +1,8 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { toast } from 'sonner';
 import { marcasService, Marca, CreateMarcaInput, UpdateMarcaInput } from '@/services/marcas.service';
 import { useTableState } from '@/hooks/useTableState';
+import { getErrorMessage } from '@/lib/utils';
 
 export function useMarcas() {
   const [marcas, setMarcas] = useState<Marca[]>([]);
@@ -24,11 +25,25 @@ export function useMarcas() {
     toggleSort,
   } = useTableState({ initialSortBy: 'nombre' });
 
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const isFirstMount = useRef(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+      if (!isFirstMount.current) {
+        setPage(1);
+      }
+      isFirstMount.current = false;
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [search, setPage]);
+
   const loadMarcas = useCallback(async () => {
     setLoading(true);
     try {
       const response = await marcasService.getAll({
-        search: search.trim() || undefined,
+        search: debouncedSearch.trim() || undefined,
         page,
         limit,
         sortBy,
@@ -37,34 +52,28 @@ export function useMarcas() {
       });
       setMarcas(response.data);
       setTotal(response.total);
-    } catch (err: any) {
-      toast.error(err.message || 'Error al cargar marcas');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Error al cargar marcas'));
     } finally {
       setLoading(false);
     }
-  }, [search, page, limit, sortBy, sortOrder, includeDeleted]);
+  }, [debouncedSearch, page, limit, sortBy, sortOrder, includeDeleted]);
 
   useEffect(() => {
-    const delayDebounce = setTimeout(() => {
-      setPage(1);
-      loadMarcas();
-    }, 400);
-
-    return () => clearTimeout(delayDebounce);
-  }, [search, includeDeleted, sortBy, sortOrder, limit]);
-
-  useEffect(() => {
-    loadMarcas();
-  }, [page]);
+    const timer = setTimeout(() => {
+      void loadMarcas();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [loadMarcas]);
 
   const handleCreate = async (data: CreateMarcaInput) => {
     try {
       await marcasService.create(data);
       toast.success('Marca creada correctamente');
-      loadMarcas();
+      void loadMarcas();
       return true;
-    } catch (err: any) {
-      toast.error(err.message || 'Error al crear la marca');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Error al crear la marca'));
       return false;
     }
   };
@@ -73,10 +82,10 @@ export function useMarcas() {
     try {
       await marcasService.update(id, data);
       toast.success('Marca actualizada correctamente');
-      loadMarcas();
+      void loadMarcas();
       return true;
-    } catch (err: any) {
-      toast.error(err.message || 'Error al actualizar la marca');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Error al actualizar la marca'));
       return false;
     }
   };
@@ -84,11 +93,11 @@ export function useMarcas() {
   const handleDelete = async (id: string) => {
     try {
       await marcasService.delete(id);
-      toast.success('Marca eliminada (desactivada) correctamente');
-      loadMarcas();
+      toast.success('Marca desactivada correctamente');
+      void loadMarcas();
       return true;
-    } catch (err: any) {
-      toast.error(err.message || 'Error al eliminar la marca');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Error al eliminar la marca'));
       return false;
     }
   };
@@ -97,10 +106,10 @@ export function useMarcas() {
     try {
       await marcasService.restore(id);
       toast.success('Marca restaurada correctamente');
-      loadMarcas();
+      void loadMarcas();
       return true;
-    } catch (err: any) {
-      toast.error(err.message || 'Error al restaurar la marca');
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Error al restaurar la marca'));
       return false;
     }
   };
@@ -114,13 +123,19 @@ export function useMarcas() {
     page,
     setPage,
     limit,
-    setLimit,
+    setLimit: (val: number) => {
+      setLimit(val);
+      setPage(1);
+    },
     sortBy,
     setSortBy,
     sortOrder,
     setSortOrder,
     includeDeleted,
-    setIncludeDeleted,
+    setIncludeDeleted: (val: boolean) => {
+      setIncludeDeleted(val);
+      setPage(1);
+    },
     toggleSort,
     handleCreate,
     handleUpdate,

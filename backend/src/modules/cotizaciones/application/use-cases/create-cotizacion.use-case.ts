@@ -1,4 +1,5 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
+import { CotizacionIvaModo } from '@prisma/client';
 import {
   ICotizacionesRepository,
   CotizacionConDetalles,
@@ -21,7 +22,7 @@ export class CreateCotizacionUseCase {
     // 1. Generar Folio automático (ej: COT-2026-0001)
     const folio = await this.cotizacionesRepository.generateNextFolio();
 
-    // 2. Calular Subtotal y Total en backend
+    // 2. Calcular Subtotal, Impuesto (IVA) y Total en backend
     let subtotal = 0;
     const detallesCalculados = dto.detalles.map((item) => {
       const itemSubtotal = item.cantidad * item.precioUnit;
@@ -33,12 +34,25 @@ export class CreateCotizacionUseCase {
     });
 
     const descuento = dto.descuento || 0;
-    const total = Math.max(0, subtotal - descuento);
+    const base = Math.max(0, subtotal - descuento);
+    const ivaModo = dto.ivaModo || CotizacionIvaModo.INCLUIDO;
+    const porcentajeIva =
+      ivaModo === CotizacionIvaModo.DISCRIMINADO
+        ? Math.max(0, dto.porcentajeIva ?? 19)
+        : 0;
+    const impuesto =
+      ivaModo === CotizacionIvaModo.DISCRIMINADO
+        ? Math.round(base * (porcentajeIva / 100) * 100) / 100
+        : 0;
+    const total = base + impuesto;
 
     return this.cotizacionesRepository.create({
       ...dto,
+      ivaModo,
+      porcentajeIva,
       folio,
       subtotal,
+      impuesto,
       total,
       detalles: detallesCalculados,
     });

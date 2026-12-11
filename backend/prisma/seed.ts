@@ -10,12 +10,22 @@ if (!databaseUrl) {
 }
 
 const url = new URL(databaseUrl);
+const sslParam =
+  url.searchParams.get('ssl') ||
+  url.searchParams.get('sslaccept') ||
+  url.searchParams.get('ssl-mode') ||
+  url.searchParams.get('sslmode');
+const useSsl = Boolean(sslParam && sslParam !== 'false' && sslParam !== 'disable');
+
 const adapter = new PrismaMariaDb({
   host: url.hostname || 'localhost',
   port: url.port ? Number(url.port) : 3306,
   user: url.username || 'root',
   password: decodeURIComponent(url.password || ''),
   database: url.pathname.substring(1) || 'seguritymz_db',
+  connectTimeout: 15000,
+  acquireTimeout: 20000,
+  ...(useSsl ? { ssl: { rejectUnauthorized: true } } : {}),
 });
 
 const prisma = new PrismaClient({ adapter });

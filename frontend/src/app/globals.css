@@ -84,37 +84,38 @@
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --background: oklch(0.13 0.004 264);
+  --foreground: oklch(0.96 0.004 264);
+  --card: oklch(0.17 0.005 264);
+  --card-foreground: oklch(0.96 0.004 264);
+  --popover: oklch(0.165 0.005 264);
+  --popover-foreground: oklch(0.96 0.004 264);
+  --primary: oklch(0.58 0.17 259);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.22 0.006 264);
+  --secondary-foreground: oklch(0.94 0.004 264);
+  --muted: oklch(0.21 0.006 264);
+  --muted-foreground: oklch(0.66 0.008 264);
+  --accent: oklch(0.23 0.008 264);
+  --accent-foreground: oklch(0.96 0.004 264);
+  --destructive: oklch(0.65 0.21 25);
+  --border: oklch(1 0 0 / 9%);
+  --input: oklch(1 0 0 / 13%);
+  --ring: oklch(0.58 0.17 259);
+  --chart-1: oklch(0.62 0.18 259);
+  --chart-2: oklch(0.68 0.15 162);
+  --chart-3: oklch(0.75 0.15 75);
+  --chart-4: oklch(0.65 0.18 300);
+  --chart-5: oklch(0.62 0.20 25);
+  --radius: 0.55rem;
+  --sidebar: oklch(0.145 0.005 264);
+  --sidebar-foreground: oklch(0.94 0.004 264);
+  --sidebar-primary: oklch(0.58 0.17 259);
   --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --sidebar-accent: oklch(0.21 0.008 264);
+  --sidebar-accent-foreground: oklch(0.96 0.004 264);
+  --sidebar-border: oklch(1 0 0 / 8%);
+  --sidebar-ring: oklch(0.58 0.17 259);
 }
 
 @layer base {
@@ -123,13 +124,64 @@
   }
   body {
     @apply bg-background text-foreground;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  button,
+  a,
+  nav {
+    touch-action: manipulation;
+  }
+  button,
+  nav {
+    -webkit-user-select: none;
+    user-select: none;
   }
   html {
     @apply font-sans;
   }
 }
 
-/* Reglas de impresión profesional optimizadas para Hoja Carta (1 sola página sin desfasamientos) */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(161, 161, 170, 0.22);
+  border-radius: 9999px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(161, 161, 170, 0.4);
+}
+
+/* Reglas de impresión profesional optimizadas para Hoja Carta */
 @media print {
   body {
     background-color: #ffffff !important;
@@ -140,16 +192,15 @@
 
   @page {
     margin: 5mm 8mm;
-    size: letter portrait; /* Tamaño Carta Exacto (8.5 x 11 pulgadas) */
+    size: letter portrait;
   }
 
-  /* Ocultar elementos de navegación e interfaz */
-  nav, sidebar, header, button, .print\:hidden {
+  nav, sidebar, aside, header, button, .print\:hidden {
     display: none !important;
   }
 
-  /* Contenedor principal de la cotización optimizado para 1 hoja Carta */
-  #quotation-pdf-document {
+  #quotation-pdf-document,
+  #work-order-pdf-document {
     padding: 0 !important;
     margin: 0 !important;
     width: 100% !important;

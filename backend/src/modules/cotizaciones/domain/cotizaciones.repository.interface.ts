@@ -4,7 +4,6 @@ import {
   Cliente,
   Producto,
   CotizacionEstado,
-  CotizacionDetalleTipo,
 } from '@prisma/client';
 import { CreateCotizacionDto } from '../application/dtos/create-cotizacion.dto';
 import { UpdateCotizacionDto } from '../application/dtos/update-cotizacion.dto';
@@ -12,6 +11,12 @@ import { GetCotizacionesQueryDto } from '../application/dtos/get-cotizaciones-qu
 
 export type CotizacionConDetalles = Cotizacion & {
   cliente: Cliente;
+  ordenTrabajo?: {
+    id: string;
+    folio: string;
+    estado: string;
+    deletedAt: Date | null;
+  } | null;
   detalles: (CotizacionDetalle & {
     producto?: Producto | null;
   })[];
@@ -30,6 +35,7 @@ export abstract class ICotizacionesRepository {
     data: CreateCotizacionDto & {
       folio: string;
       subtotal: number;
+      impuesto: number;
       total: number;
     },
   ): Promise<CotizacionConDetalles>;
@@ -40,7 +46,11 @@ export abstract class ICotizacionesRepository {
   abstract findByFolio(folio: string): Promise<CotizacionConDetalles | null>;
   abstract update(
     id: string,
-    data: UpdateCotizacionDto & { subtotal?: number; total?: number },
+    data: UpdateCotizacionDto & {
+      subtotal?: number;
+      impuesto?: number;
+      total?: number;
+    },
   ): Promise<CotizacionConDetalles>;
   abstract changeEstado(
     id: string,

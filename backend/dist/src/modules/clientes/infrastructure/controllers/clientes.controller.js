@@ -15,6 +15,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.ClientesController = void 0;
 const common_1 = require("@nestjs/common");
 const swagger_1 = require("@nestjs/swagger");
+const jwt_auth_guard_1 = require("../../../auth/infrastructure/guards/jwt-auth.guard");
 const create_cliente_use_case_1 = require("../../application/use-cases/create-cliente.use-case");
 const get_all_clientes_use_case_1 = require("../../application/use-cases/get-all-clientes.use-case");
 const get_cliente_by_id_use_case_1 = require("../../application/use-cases/get-cliente-by-id.use-case");
@@ -167,6 +168,8 @@ __decorate([
 ], ClientesController.prototype, "restore", null);
 exports.ClientesController = ClientesController = __decorate([
     (0, swagger_1.ApiTags)('Clientes'),
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
     (0, common_1.Controller)('clientes'),
     __metadata("design:paramtypes", [create_cliente_use_case_1.CreateClienteUseCase,
         get_all_clientes_use_case_1.GetAllClientesUseCase,

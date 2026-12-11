@@ -3,6 +3,7 @@ import {
   NotFoundException,
   BadRequestException,
 } from '@nestjs/common';
+import { CotizacionIvaModo } from '@prisma/client';
 import {
   ICotizacionesRepository,
   CotizacionConDetalles,
@@ -46,11 +47,28 @@ export class UpdateCotizacionUseCase {
       });
     }
 
-    const total = Math.max(0, subtotal - descuento);
+    const ivaModo = dto.ivaModo ?? existing.ivaModo;
+    const rawPorcentaje =
+      dto.porcentajeIva !== undefined
+        ? dto.porcentajeIva
+        : Number(existing.porcentajeIva);
+    const porcentajeIva =
+      ivaModo === CotizacionIvaModo.DISCRIMINADO
+        ? Math.max(0, rawPorcentaje)
+        : 0;
+    const base = Math.max(0, subtotal - descuento);
+    const impuesto =
+      ivaModo === CotizacionIvaModo.DISCRIMINADO
+        ? Math.round(base * (porcentajeIva / 100) * 100) / 100
+        : 0;
+    const total = base + impuesto;
 
     return this.cotizacionesRepository.update(id, {
       ...dto,
+      ivaModo,
+      porcentajeIva,
       subtotal,
+      impuesto,
       total,
     });
   }
