@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  output: "standalone",
+  ...(process.env.VERCEL ? {} : { output: "standalone" }),
   allowedDevOrigins: ["192.168.100.55", "localhost"],
   async rewrites() {
     const apiTarget = process.env.BACKEND_INTERNAL_URL || "http://127.0.0.1:3001";
