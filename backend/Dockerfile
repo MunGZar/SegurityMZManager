@@ -30,6 +30,8 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3001
 
+RUN mkdir -p /app/uploads && chown -R node:node /app/uploads
+
 USER node
 
 COPY --chown=node:node --from=builder /app/node_modules ./node_modules

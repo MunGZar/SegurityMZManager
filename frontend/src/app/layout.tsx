@@ -30,6 +30,7 @@ export const metadata: Metadata = {
     statusBarStyle: "black",
   },
   icons: {
+    icon: "/images/logo1.svg",
     apple: "/icons/apple-touch-icon.png",
   },
 };

@@ -180,15 +180,27 @@ export const InvoiceDocument = forwardRef<HTMLDivElement, InvoiceDocumentProps>(
                   className="h-12 w-12 rounded-lg object-contain border border-slate-200 bg-white p-1 shrink-0"
                 />
               ) : (
-                <div className="h-11 w-11 rounded-lg bg-slate-900 flex items-center justify-center text-white shrink-0">
-                  <ShieldCheck className="h-6 w-6" />
-                </div>
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src="/images/logo1.svg"
+                  alt={empresa.nombreComercial || 'SegurityMZ'}
+                  className="h-12 w-12 object-contain shrink-0"
+                />
               )}
 
               <div className="min-w-0 space-y-0.5">
-                <h1 className="text-xl font-bold tracking-tight text-slate-900 leading-tight">
-                  {empresa.nombreComercial || 'SegurityMZ'}
-                </h1>
+                {!empresa.logoUrl && (!empresa.nombreComercial || empresa.nombreComercial === 'SegurityMZ') ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src="/images/logo2.svg"
+                    alt="SegurityMZ Quotes & Systems"
+                    className="h-9 w-auto object-contain object-left -ml-1"
+                  />
+                ) : (
+                  <h1 className="text-xl font-bold tracking-tight text-slate-900 leading-tight">
+                    {empresa.nombreComercial || 'SegurityMZ'}
+                  </h1>
+                )}
                 {empresa.razonSocial && (
                   <p className="text-[11px] font-medium text-slate-600">{empresa.razonSocial}</p>
                 )}

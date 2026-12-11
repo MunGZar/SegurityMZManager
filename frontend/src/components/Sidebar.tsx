@@ -15,7 +15,6 @@ import {
   Wrench,
   DollarSign,
   LogOut,
-  ShieldCheck,
   PanelLeftClose,
   PanelLeftOpen,
   X,
@@ -100,16 +99,19 @@ export function Sidebar({
             onClick={isMobile ? onMobileClose : undefined}
             className="flex items-center gap-2.5 min-w-0"
           >
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm shadow-blue-600/30">
-              <ShieldCheck className="h-4.5 w-4.5" />
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/logo1.svg"
+              alt="SegurityMZ"
+              className="h-9 w-9 shrink-0 object-contain"
+            />
             {!isCompact && (
               <div className="min-w-0">
                 <span className="block truncate text-sm font-semibold tracking-tight text-zinc-100">
-                  SegurityMZ
+                  Segurity<span className="text-sky-400">MZ</span>
                 </span>
-                <span className="block text-[10px] font-medium uppercase tracking-widest text-zinc-500">
-                  Operations Suite
+                <span className="block text-[9px] font-medium uppercase tracking-widest text-zinc-500">
+                  Quotes &amp; Systems
                 </span>
               </div>
             )}

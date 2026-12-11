@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Package, Plus } from 'lucide-react';
+import { Package, Plus, SlidersHorizontal } from 'lucide-react';
 import { useProductos } from './hooks/useProductos';
 import { ProductoTable } from './components/ProductoTable';
 import { ProductoFormModal } from './components/ProductoFormModal';
@@ -33,7 +33,9 @@ export default function ProductosPage() {
     limit,
     setLimit,
     sortBy,
+    setSortBy,
     sortOrder,
+    setSortOrder,
     includeDeleted,
     setIncludeDeleted,
     toggleSort,
@@ -48,6 +50,17 @@ export default function ProductosPage() {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [selectedProducto, setSelectedProducto] = useState<Producto | null>(null);
+  const [duplicateSource, setDuplicateSource] = useState<Producto | null>(null);
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+
+  const activeAdvancedCount = [selectedMarcaId, selectedProveedorId].filter(Boolean).length;
+
+  const sortValue = `${sortBy}:${sortOrder}`;
+  const handleSortPresetChange = (value: string) => {
+    const [field, order] = value.split(':') as [string, 'asc' | 'desc'];
+    setSortBy(field);
+    setSortOrder(order);
+  };
 
   const marcaOptions = useMemo(
     () => marcas.map((m) => ({ value: m.id, label: m.nombre })),
@@ -90,9 +103,10 @@ export default function ProductosPage() {
           <Button
             onClick={() => {
               setSelectedProducto(null);
+              setDuplicateSource(null);
               setFormOpen(true);
             }}
-            className="h-9 bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium gap-1.5 cursor-pointer"
+            className="h-10 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold gap-1.5 cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             Nuevo Producto
@@ -100,10 +114,44 @@ export default function ProductosPage() {
         }
       />
 
+      {/* Chips rápidos por Categoría */}
+      {categorias.length > 0 && (
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+          <button
+            type="button"
+            onClick={() => setSelectedCategoriaId('')}
+            className={`shrink-0 h-8 rounded-full px-3.5 text-xs font-medium transition-all cursor-pointer active:scale-95 ${
+              !selectedCategoriaId
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'border border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'
+            }`}
+          >
+            Todas
+          </button>
+          {categorias.map((cat) => {
+            const active = selectedCategoriaId === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setSelectedCategoriaId(active ? '' : cat.id)}
+                className={`shrink-0 h-8 rounded-full px-3.5 text-xs font-medium transition-all cursor-pointer active:scale-95 ${
+                  active
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'border border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'
+                }`}
+              >
+                {cat.nombre}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       <FilterToolbar
         search={search}
         onSearchChange={setSearch}
-        searchPlaceholder="Buscar por nombre, SKU o modelo..."
+        searchPlaceholder="Buscar por nombre, SKU, modelo o marca..."
         includeDeleted={includeDeleted}
         onIncludeDeletedChange={setIncludeDeleted}
         onRefresh={refresh}
@@ -116,32 +164,72 @@ export default function ProductosPage() {
           setIncludeDeleted(false);
         }}
       >
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <SearchableSelect
-            options={marcaOptions}
-            value={selectedMarcaId}
-            onChange={setSelectedMarcaId}
-            placeholder="Todas las marcas"
-            searchPlaceholder="Filtrar marca..."
-            allowClear
-          />
-          <SearchableSelect
-            options={categoriaOptions}
-            value={selectedCategoriaId}
-            onChange={setSelectedCategoriaId}
-            placeholder="Todas las categorías"
-            searchPlaceholder="Filtrar categoría..."
-            allowClear
-          />
-          <SearchableSelect
-            options={proveedorOptions}
-            value={selectedProveedorId}
-            onChange={setSelectedProveedorId}
-            placeholder="Todos los proveedores"
-            searchPlaceholder="Filtrar proveedor..."
-            allowClear
-          />
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2 text-xs text-zinc-400">
+            <span className="rounded-lg border border-zinc-800 bg-zinc-950/70 px-2.5 py-1.5 font-mono text-zinc-200 tabular-nums">
+              {total} {total === 1 ? 'producto' : 'productos'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowAdvancedFilters((prev) => !prev)}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors cursor-pointer ${
+                showAdvancedFilters || activeAdvancedCount > 0
+                  ? 'border-blue-500/40 bg-blue-500/10 text-blue-300'
+                  : 'border-zinc-800 bg-zinc-950/70 text-zinc-300 hover:bg-zinc-800'
+              }`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              Marca / Proveedor
+              {activeAdvancedCount > 0 && (
+                <span className="rounded-full bg-blue-600 px-1.5 py-0.2 text-[10px] text-white">
+                  {activeAdvancedCount}
+                </span>
+              )}
+            </button>
+          </div>
+
+          <select
+            value={sortValue}
+            onChange={(e) => handleSortPresetChange(e.target.value)}
+            aria-label="Ordenar productos"
+            className="h-8 rounded-lg border border-zinc-800 bg-zinc-950/80 px-2.5 text-xs text-zinc-200 focus:border-blue-500 focus:outline-none"
+          >
+            <option value="nombre:asc">Orden: Nombre A-Z</option>
+            <option value="nombre:desc">Orden: Nombre Z-A</option>
+            <option value="precioVenta:asc">Precio: Menor a mayor</option>
+            <option value="precioVenta:desc">Precio: Mayor a menor</option>
+            <option value="codigoInterno:asc">SKU: A-Z</option>
+          </select>
         </div>
+
+        {showAdvancedFilters && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+            <SearchableSelect
+              options={marcaOptions}
+              value={selectedMarcaId}
+              onChange={setSelectedMarcaId}
+              placeholder="Todas las marcas"
+              searchPlaceholder="Filtrar marca..."
+              allowClear
+            />
+            <SearchableSelect
+              options={categoriaOptions}
+              value={selectedCategoriaId}
+              onChange={setSelectedCategoriaId}
+              placeholder="Todas las categorías"
+              searchPlaceholder="Filtrar categoría..."
+              allowClear
+            />
+            <SearchableSelect
+              options={proveedorOptions}
+              value={selectedProveedorId}
+              onChange={setSelectedProveedorId}
+              placeholder="Todos los proveedores"
+              searchPlaceholder="Filtrar proveedor..."
+              allowClear
+            />
+          </div>
+        )}
       </FilterToolbar>
 
       <ProductoTable
@@ -161,8 +249,15 @@ export default function ProductosPage() {
         }}
         onEdit={(p) => {
           setSelectedProducto(p);
+          setDuplicateSource(null);
           setFormOpen(true);
         }}
+        onDuplicate={(p) => {
+          setSelectedProducto(null);
+          setDuplicateSource(p);
+          setFormOpen(true);
+        }}
+        onQuickUpdate={handleUpdate}
         onDelete={(p) => {
           setSelectedProducto(p);
           setDeleteModalOpen(true);
@@ -175,6 +270,7 @@ export default function ProductosPage() {
         onOpenChange={setFormOpen}
         onSubmit={handleFormSubmit}
         initialData={selectedProducto}
+        duplicateFrom={duplicateSource}
         marcas={marcas}
         categorias={categorias}
         proveedores={proveedores}

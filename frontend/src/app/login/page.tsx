@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { ShieldCheck, Lock, Mail, AlertCircle } from 'lucide-react';
+import { Lock, Mail, AlertCircle } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 
 const loginSchema = z.object({
@@ -57,14 +57,17 @@ export default function LoginPage() {
 
       <div className="relative z-10 w-full max-w-md space-y-6">
         <div className="text-center space-y-2">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-blue-500/30 bg-blue-600/15 text-blue-400">
-            <ShieldCheck className="h-6 w-6" />
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/images/logo1.svg"
+            alt="SegurityMZ"
+            className="mx-auto h-16 w-16 object-contain drop-shadow-md"
+          />
           <h1 className="text-2xl font-semibold tracking-tight text-zinc-100">
-            SegurityMZ Manager
+            Segurity<span className="text-sky-400">MZ</span> Manager
           </h1>
           <p className="text-sm text-zinc-400">
-            Plataforma de Gestión Comercial y Operaciones CCTV
+            Quotes &amp; Systems · Gestión Comercial y Operaciones
           </p>
         </div>
 
