@@ -171,6 +171,7 @@ model Producto {
   margenPorcentaje Decimal @db.Decimal(5, 2)
   precioVenta      Decimal @db.Decimal(10, 2)
   garantiaMeses    Int     @default(12)
+  stock            Int     @default(1)
 
   // Información Técnica (Ficha Técnica)
   resolucion     String?

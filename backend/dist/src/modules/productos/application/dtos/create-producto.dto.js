@@ -26,6 +26,7 @@ class CreateProductoDto {
     precioCompra;
     margenPorcentaje;
     garantiaMeses = 12;
+    stock = 1;
     resolucion;
     tecnologia;
     tipo;
@@ -146,6 +147,18 @@ __decorate([
     (0, class_validator_1.IsOptional)(),
     __metadata("design:type", Number)
 ], CreateProductoDto.prototype, "garantiaMeses", void 0);
+__decorate([
+    (0, swagger_1.ApiPropertyOptional)({
+        description: 'Cantidad disponible en inventario',
+        default: 1,
+        example: 1,
+    }),
+    (0, class_transformer_1.Type)(() => Number),
+    (0, class_validator_1.IsInt)({ message: 'El stock debe ser un número entero' }),
+    (0, class_validator_1.Min)(0, { message: 'El stock no puede ser negativo' }),
+    (0, class_validator_1.IsOptional)(),
+    __metadata("design:type", Number)
+], CreateProductoDto.prototype, "stock", void 0);
 __decorate([
     (0, swagger_1.ApiPropertyOptional)({
         description: 'Resolución del equipo',
