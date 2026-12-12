@@ -31,6 +31,10 @@ export const productoSchema = z.object({
     .number({ message: 'Debe ser un número válido' })
     .int('Debe ser un entero')
     .min(0, 'La garantía no puede ser negativa'),
+  stock: z
+    .number({ message: 'Debe ser un número válido' })
+    .int('Debe ser un entero')
+    .min(0, 'El stock no puede ser negativo'),
 
   // Ficha técnica (opcionales)
   resolucion: z.string().optional(),

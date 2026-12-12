@@ -112,6 +112,17 @@ export class CreateProductoDto {
   @IsOptional()
   garantiaMeses?: number = 12;
 
+  @ApiPropertyOptional({
+    description: 'Cantidad disponible en inventario',
+    default: 1,
+    example: 1,
+  })
+  @Type(() => Number)
+  @IsInt({ message: 'El stock debe ser un número entero' })
+  @Min(0, { message: 'El stock no puede ser negativo' })
+  @IsOptional()
+  stock?: number = 1;
+
   // Ficha Técnica
   @ApiPropertyOptional({
     description: 'Resolución del equipo',

@@ -18,6 +18,7 @@ export interface Producto {
   margenPorcentaje: number;
   precioVenta: number;
   garantiaMeses: number;
+  stock: number;
   resolucion: string | null;
   tecnologia: string | null;
   tipo: string | null;
@@ -48,6 +49,7 @@ export interface CreateProductoInput {
   precioCompra: number;
   margenPorcentaje: number;
   garantiaMeses?: number;
+  stock?: number;
   resolucion?: string;
   tecnologia?: string;
   tipo?: string;

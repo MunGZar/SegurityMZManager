@@ -11,6 +11,7 @@ export declare class CreateProductoDto {
     precioCompra: number;
     margenPorcentaje: number;
     garantiaMeses?: number;
+    stock?: number;
     resolucion?: string;
     tecnologia?: string;
     tipo?: string;

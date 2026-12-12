@@ -91,6 +91,7 @@ export function ProductoFormModal({
       precioCompra: 0,
       margenPorcentaje: 35,
       garantiaMeses: 12,
+      stock: 1,
       resolucion: '',
       tecnologia: '',
       tipo: '',
@@ -132,6 +133,7 @@ export function ProductoFormModal({
         precioCompra: Number(source.precioCompra),
         margenPorcentaje: Number(source.margenPorcentaje),
         garantiaMeses: source.garantiaMeses,
+        stock: source.stock ?? 1,
         resolucion: source.resolucion || '',
         tecnologia: source.tecnologia || '',
         tipo: source.tipo || '',
@@ -156,6 +158,7 @@ export function ProductoFormModal({
         precioCompra: 0,
         margenPorcentaje: 35,
         garantiaMeses: 12,
+        stock: 1,
         resolucion: '',
         tecnologia: '',
         tipo: '',
@@ -325,7 +328,7 @@ export function ProductoFormModal({
 
           {/* Bloque 2: Precio y Margen en el mismo flujo */}
           <div className="space-y-3 rounded-xl border border-zinc-800/80 bg-zinc-950/40 p-3.5 sm:p-4">
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div>
                 <label className="text-xs font-semibold text-zinc-300 block mb-1">
                   Costo Compra <span className="text-red-400">*</span>
@@ -358,7 +361,22 @@ export function ProductoFormModal({
                 )}
               </div>
 
-              <div className="col-span-2 sm:col-span-1">
+              <div>
+                <label className="text-xs font-semibold text-zinc-300 block mb-1">
+                  Stock
+                </label>
+                <Input
+                  type="number"
+                  min="0"
+                  {...register('stock', { valueAsNumber: true })}
+                  className="h-10 bg-zinc-950/80 border-zinc-800 text-white font-mono focus:border-blue-500"
+                />
+                {errors.stock && (
+                  <p className="text-xs text-red-400 mt-1">{errors.stock.message}</p>
+                )}
+              </div>
+
+              <div>
                 <label className="text-xs font-semibold text-zinc-300 block mb-1">
                   Garantía (meses)
                 </label>

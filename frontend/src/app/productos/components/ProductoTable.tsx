@@ -230,7 +230,7 @@ export function ProductoTable({
                       {producto.nombre}
                     </button>
                     <p className="text-xs text-zinc-500 truncate">
-                      {producto.marca?.nombre || 'Sin marca'} · {producto.categoria?.nombre || 'Sin categoría'}
+                      {producto.marca?.nombre || 'Sin marca'} · {producto.categoria?.nombre || 'Sin categoría'} · Stock: {producto.stock ?? 1}
                     </p>
                   </div>
                 </div>
@@ -436,7 +436,10 @@ export function ProductoTable({
                       </p>
                     </TableCell>
                     <TableCell className="px-4 py-3.5 text-xs text-zinc-300">
-                      {producto.proveedor?.nombre || 'N/A'}
+                      <p>{producto.proveedor?.nombre || 'N/A'}</p>
+                      <span className="inline-block mt-0.5 rounded bg-zinc-800/80 px-1.5 py-0.5 font-mono text-[10px] text-zinc-300">
+                        Stock: {producto.stock ?? 1}
+                      </span>
                     </TableCell>
                     <TableCell className="px-4 py-3.5 text-right tabular-nums">
                       {isQuickEditing ? (

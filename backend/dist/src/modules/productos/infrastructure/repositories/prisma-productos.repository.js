@@ -38,6 +38,7 @@ let PrismaProductosRepository = class PrismaProductosRepository {
                 margenPorcentaje: data.margenPorcentaje,
                 precioVenta: data.precioVenta,
                 garantiaMeses: data.garantiaMeses ?? 12,
+                stock: data.stock ?? 1,
                 resolucion: data.resolucion,
                 tecnologia: data.tecnologia,
                 tipo: data.tipo,
