@@ -155,9 +155,28 @@ export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEd
           }
         }
 
+        let allProductos = [...prodRes.data];
+        if (prodRes.total > allProductos.length) {
+          const totalProdPages = Math.ceil(prodRes.total / 500);
+          const extraProds = await Promise.all(
+            Array.from({ length: totalProdPages - 1 }, (_, i) =>
+              productosService.getAll({
+                page: i + 2,
+                limit: 500,
+                activo: true,
+                sortBy: 'nombre',
+                sortOrder: 'asc',
+              })
+            )
+          );
+          for (const res of extraProds) {
+            allProductos = allProductos.concat(res.data);
+          }
+        }
+
         if (active) {
           setClientes(allClientes);
-          setProductos(prodRes.data);
+          setProductos(allProductos);
         }
       } catch (err: unknown) {
         if (active) toast.error(getErrorMessage(err, 'Error al cargar clientes y productos'));
@@ -183,11 +202,11 @@ export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEd
   );
 
   const filteredProductos = useMemo(() => {
-    const q = catalogSearch.trim().toLowerCase();
-    if (!q) return productos;
+    const tokens = catalogSearch.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (tokens.length === 0) return productos;
     return productos.filter((p) => {
-      const target = `${p.nombre} ${p.codigoInterno} ${p.modelo || ''} ${p.marca?.nombre || ''} ${p.categoria?.nombre || ''}`.toLowerCase();
-      return target.includes(q);
+      const target = `${p.nombre} ${p.codigoInterno} ${p.modelo || ''} ${p.marca?.nombre || ''} ${p.categoria?.nombre || ''} ${p.descripcion || ''}`.toLowerCase();
+      return tokens.every((t) => target.includes(t));
     });
   }, [productos, catalogSearch]);
 
