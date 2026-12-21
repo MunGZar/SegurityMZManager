@@ -6,12 +6,12 @@ import { ChangeEstadoCotizacionUseCase } from '../application/use-cases/change-e
 import { DuplicateCotizacionUseCase } from '../application/use-cases/duplicate-cotizacion.use-case';
 import { DeleteCotizacionUseCase } from '../application/use-cases/delete-cotizacion.use-case';
 import { RestoreCotizacionUseCase } from '../application/use-cases/restore-cotizacion.use-case';
+import { CotizacionAbonosService } from '../application/services/cotizacion-abonos.service';
 import { CreateCotizacionDto } from '../application/dtos/create-cotizacion.dto';
 import { UpdateCotizacionDto } from '../application/dtos/update-cotizacion.dto';
 import { ChangeEstadoCotizacionDto } from '../application/dtos/change-estado-cotizacion.dto';
 import { GetCotizacionesQueryDto } from '../application/dtos/get-cotizaciones-query.dto';
 import { CreateAbonoDto } from '../application/dtos/create-abono.dto';
-import { CotizacionAbonosService } from '../application/services/cotizacion-abonos.service';
 export declare class CotizacionesController {
     private readonly createCotizacionUseCase;
     private readonly getAllCotizacionesUseCase;
@@ -21,12 +21,16 @@ export declare class CotizacionesController {
     private readonly duplicateCotizacionUseCase;
     private readonly deleteCotizacionUseCase;
     private readonly restoreCotizacionUseCase;
-    private readonly cotizacionAbonosService;
-    constructor(createCotizacionUseCase: CreateCotizacionUseCase, getAllCotizacionesUseCase: GetAllCotizacionesUseCase, getCotizacionByIdUseCase: GetCotizacionByIdUseCase, updateCotizacionUseCase: UpdateCotizacionUseCase, changeEstadoCotizacionUseCase: ChangeEstadoCotizacionUseCase, duplicateCotizacionUseCase: DuplicateCotizacionUseCase, deleteCotizacionUseCase: DeleteCotizacionUseCase, restoreCotizacionUseCase: RestoreCotizacionUseCase, cotizacionAbonosService: CotizacionAbonosService);
+    private readonly abonosService;
+    constructor(createCotizacionUseCase: CreateCotizacionUseCase, getAllCotizacionesUseCase: GetAllCotizacionesUseCase, getCotizacionByIdUseCase: GetCotizacionByIdUseCase, updateCotizacionUseCase: UpdateCotizacionUseCase, changeEstadoCotizacionUseCase: ChangeEstadoCotizacionUseCase, duplicateCotizacionUseCase: DuplicateCotizacionUseCase, deleteCotizacionUseCase: DeleteCotizacionUseCase, restoreCotizacionUseCase: RestoreCotizacionUseCase, abonosService: CotizacionAbonosService);
     create(dto: CreateCotizacionDto): Promise<import("../domain/cotizaciones.repository.interface").CotizacionConDetalles>;
     findAll(query: GetCotizacionesQueryDto): Promise<import("../domain/cotizaciones.repository.interface").PaginatedCotizaciones>;
     findOne(id: string): Promise<import("../domain/cotizaciones.repository.interface").CotizacionConDetalles>;
     update(id: string, dto: UpdateCotizacionDto): Promise<import("../domain/cotizaciones.repository.interface").CotizacionConDetalles>;
+    changeEstado(id: string, dto: ChangeEstadoCotizacionDto): Promise<import("../domain/cotizaciones.repository.interface").CotizacionConDetalles>;
+    duplicate(id: string): Promise<import("../domain/cotizaciones.repository.interface").CotizacionConDetalles>;
+    delete(id: string): Promise<import("../domain/cotizaciones.repository.interface").CotizacionConDetalles>;
+    restore(id: string): Promise<import("../domain/cotizaciones.repository.interface").CotizacionConDetalles>;
     addAbono(id: string, dto: CreateAbonoDto): Promise<{
         id: string;
         createdAt: Date;
@@ -35,11 +39,7 @@ export declare class CotizacionesController {
         fecha: Date;
         cotizacionId: string;
         monto: import("@prisma/client-runtime-utils").Decimal;
-        metodoPago: string;
+        metodoPago: import("@prisma/client").$Enums.MetodoPago;
     }>;
     removeAbono(id: string, abonoId: string): Promise<void>;
-    changeEstado(id: string, dto: ChangeEstadoCotizacionDto): Promise<import("../domain/cotizaciones.repository.interface").CotizacionConDetalles>;
-    duplicate(id: string): Promise<import("../domain/cotizaciones.repository.interface").CotizacionConDetalles>;
-    delete(id: string): Promise<import("../domain/cotizaciones.repository.interface").CotizacionConDetalles>;
-    restore(id: string): Promise<import("../domain/cotizaciones.repository.interface").CotizacionConDetalles>;
 }

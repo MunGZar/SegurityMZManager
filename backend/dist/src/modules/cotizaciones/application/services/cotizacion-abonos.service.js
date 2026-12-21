@@ -25,29 +25,29 @@ let CotizacionAbonosService = class CotizacionAbonosService {
         if (!cotizacion || cotizacion.deletedAt) {
             throw new common_1.NotFoundException('Cotización no encontrada');
         }
-        const total = Number(cotizacion.total);
-        const yaAbonado = cotizacion.abonos.reduce((sum, a) => sum + Number(a.monto), 0);
-        const saldoPendiente = Math.max(0, total - yaAbonado);
-        if (dto.monto > saldoPendiente + 0.01) {
-            throw new common_1.BadRequestException(`El abono (${dto.monto}) supera el saldo pendiente (${saldoPendiente})`);
+        const total = Number(cotizacion.total) || 0;
+        const abonadoActual = cotizacion.abonos.reduce((sum, a) => sum + Number(a.monto), 0);
+        const saldoPendiente = Math.max(0, total - abonadoActual);
+        if (total > 0 && dto.monto > saldoPendiente + 0.01) {
+            throw new common_1.BadRequestException(`El abono supera el saldo pendiente (${saldoPendiente.toLocaleString('es-CO')})`);
         }
         return this.prisma.cotizacionAbono.create({
             data: {
                 cotizacionId,
                 monto: dto.monto,
-                metodoPago: dto.metodoPago || 'EFECTIVO',
-                fecha: dto.fecha ? new Date(dto.fecha) : new Date(),
+                metodoPago: dto.metodoPago ?? 'TRANSFERENCIA',
                 referencia: dto.referencia?.trim() || null,
                 notas: dto.notas?.trim() || null,
+                fecha: dto.fecha ? new Date(dto.fecha) : new Date(),
             },
         });
     }
     async removeAbono(cotizacionId, abonoId) {
-        const abono = await this.prisma.cotizacionAbono.findFirst({
+        const existing = await this.prisma.cotizacionAbono.findFirst({
             where: { id: abonoId, cotizacionId },
         });
-        if (!abono) {
-            throw new common_1.NotFoundException('Abono no encontrado');
+        if (!existing) {
+            throw new common_1.NotFoundException('Abono no encontrado en esta cotización');
         }
         await this.prisma.cotizacionAbono.delete({
             where: { id: abonoId },

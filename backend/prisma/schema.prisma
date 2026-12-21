@@ -266,12 +266,37 @@ model Cotizacion {
   // Relaciones
   cliente       Cliente             @relation(fields: [clienteId], references: [id])
   detalles      CotizacionDetalle[]
+  abonos        CotizacionAbono[]
   instalaciones Instalacion[]
   ordenTrabajo  OrdenTrabajo?
 
   @@index([deletedAt, fecha])
   @@index([estado, deletedAt])
   @@index([clienteId, deletedAt])
+}
+
+enum MetodoPago {
+  EFECTIVO
+  TRANSFERENCIA
+  NEQUI
+  DAVIPLATA
+  TARJETA
+  OTRO
+}
+
+model CotizacionAbono {
+  id           String     @id @default(uuid())
+  cotizacionId String
+  monto        Decimal    @db.Decimal(12, 2)
+  metodoPago   MetodoPago @default(TRANSFERENCIA)
+  referencia   String?
+  notas        String?    @db.Text
+  fecha        DateTime   @default(now())
+  createdAt    DateTime   @default(now())
+
+  cotizacion Cotizacion @relation(fields: [cotizacionId], references: [id], onDelete: Cascade)
+
+  @@index([cotizacionId, fecha])
 }
 
 model CotizacionDetalle {

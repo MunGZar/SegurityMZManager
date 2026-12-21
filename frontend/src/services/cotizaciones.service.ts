@@ -3,6 +3,26 @@ import { CotizacionIvaModo, CotizacionTipoDocumento } from './empresa.service';
 
 export type CotizacionEstado = 'BORRADOR' | 'ENVIADA' | 'APROBADA' | 'RECHAZADA' | 'VENCIDA';
 export type CotizacionDetalleTipo = 'PRODUCTO' | 'SERVICIO';
+export type MetodoPago = 'EFECTIVO' | 'TRANSFERENCIA' | 'NEQUI' | 'DAVIPLATA' | 'TARJETA' | 'OTRO';
+
+export interface CotizacionAbono {
+  id: string;
+  cotizacionId: string;
+  monto: number | string;
+  metodoPago: MetodoPago;
+  referencia?: string | null;
+  notas?: string | null;
+  fecha: string;
+  createdAt: string;
+}
+
+export interface CreateAbonoPayload {
+  monto: number;
+  metodoPago?: MetodoPago;
+  referencia?: string;
+  notas?: string;
+  fecha?: string;
+}
 
 export interface CotizacionDetalle {
   id?: string;
@@ -60,6 +80,7 @@ export interface Cotizacion {
     deletedAt?: string | null;
   } | null;
   detalles: CotizacionDetalle[];
+  abonos?: CotizacionAbono[];
 }
 
 export interface PaginatedCotizacionesResponse {
@@ -176,6 +197,19 @@ export const cotizacionesService = {
   restore: (id: string): Promise<Cotizacion> => {
     return fetchApi<Cotizacion>(`/cotizaciones/${id}/restaurar`, {
       method: 'PATCH',
+    });
+  },
+
+  addAbono: (cotizacionId: string, payload: CreateAbonoPayload): Promise<CotizacionAbono> => {
+    return fetchApi<CotizacionAbono>(`/cotizaciones/${cotizacionId}/abonos`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  removeAbono: (cotizacionId: string, abonoId: string): Promise<void> => {
+    return fetchApi<void>(`/cotizaciones/${cotizacionId}/abonos/${abonoId}`, {
+      method: 'DELETE',
     });
   },
 };

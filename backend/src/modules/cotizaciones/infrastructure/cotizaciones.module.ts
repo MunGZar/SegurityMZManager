@@ -11,6 +11,7 @@ import { ChangeEstadoCotizacionUseCase } from '../application/use-cases/change-e
 import { DuplicateCotizacionUseCase } from '../application/use-cases/duplicate-cotizacion.use-case';
 import { DeleteCotizacionUseCase } from '../application/use-cases/delete-cotizacion.use-case';
 import { RestoreCotizacionUseCase } from '../application/use-cases/restore-cotizacion.use-case';
+import { CotizacionAbonosService } from '../application/services/cotizacion-abonos.service';
 
 @Module({
   controllers: [CotizacionesController],
@@ -27,6 +28,7 @@ import { RestoreCotizacionUseCase } from '../application/use-cases/restore-cotiz
     DuplicateCotizacionUseCase,
     DeleteCotizacionUseCase,
     RestoreCotizacionUseCase,
+    CotizacionAbonosService,
   ],
   exports: [ICotizacionesRepository, GetCotizacionByIdUseCase],
 })

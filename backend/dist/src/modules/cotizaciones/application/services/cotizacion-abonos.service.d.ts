@@ -11,7 +11,7 @@ export declare class CotizacionAbonosService {
         fecha: Date;
         cotizacionId: string;
         monto: import("@prisma/client-runtime-utils").Decimal;
-        metodoPago: string;
+        metodoPago: import("@prisma/client").$Enums.MetodoPago;
     }>;
     removeAbono(cotizacionId: string, abonoId: string): Promise<void>;
 }

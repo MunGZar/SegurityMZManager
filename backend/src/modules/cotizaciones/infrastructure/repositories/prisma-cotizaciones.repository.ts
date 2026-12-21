@@ -38,6 +38,11 @@ export class PrismaCotizacionesRepository implements ICotizacionesRepository {
           },
         },
       },
+      abonos: {
+        orderBy: {
+          fecha: 'desc' as const,
+        },
+      },
     };
   }
 

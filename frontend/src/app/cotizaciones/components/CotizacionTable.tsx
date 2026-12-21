@@ -160,6 +160,9 @@ export function CotizacionTable({
       <div className="grid gap-3 md:hidden">
         {cotizaciones.map((cot) => {
           const isDeleted = Boolean(cot.deletedAt);
+          const totalNum = Number(cot.total) || 0;
+          const abonadoNum = (cot.abonos || []).reduce((s, a) => s + (Number(a.monto) || 0), 0);
+          const saldoNum = Math.max(0, totalNum - abonadoNum);
           return (
             <div
               key={cot.id}
@@ -184,9 +187,16 @@ export function CotizacionTable({
                 <span className="tabular-nums">
                   {formatDate(cot.fecha)} · {cot.detalles?.length || 0} líneas
                 </span>
-                <span className="font-mono text-sm font-semibold text-emerald-400 tabular-nums">
-                  {formatCurrency(cot.total)}
-                </span>
+                <div className="text-right">
+                  <span className="font-mono text-sm font-semibold text-emerald-400 tabular-nums block">
+                    {formatCurrency(cot.total)}
+                  </span>
+                  {abonadoNum > 0 && (
+                    <span className="text-[10px] font-mono text-amber-400 tabular-nums">
+                      {saldoNum <= 0 ? 'Pagado 100%' : `Saldo: ${formatCurrency(saldoNum)}`}
+                    </span>
+                  )}
+                </div>
               </div>
 
               <div className="flex justify-end border-t border-zinc-800/70 pt-2">
@@ -236,6 +246,9 @@ export function CotizacionTable({
               {cotizaciones.map((cot) => {
                 const isDeleted = Boolean(cot.deletedAt);
                 const hasActiveOT = Boolean(cot.ordenTrabajo && !cot.ordenTrabajo.deletedAt);
+                const totalNum = Number(cot.total) || 0;
+                const abonadoNum = (cot.abonos || []).reduce((s, a) => s + (Number(a.monto) || 0), 0);
+                const saldoNum = Math.max(0, totalNum - abonadoNum);
                 return (
                   <TableRow
                     key={cot.id}
@@ -269,7 +282,12 @@ export function CotizacionTable({
                       {cot.detalles?.length || 0}
                     </TableCell>
                     <TableCell className="px-4 py-3.5 text-right font-mono font-semibold text-emerald-400 tabular-nums">
-                      {formatCurrency(cot.total)}
+                      <div>{formatCurrency(cot.total)}</div>
+                      {abonadoNum > 0 && (
+                        <div className="text-[10px] font-normal text-amber-400">
+                          {saldoNum <= 0 ? 'Pagado 100%' : `Saldo: ${formatCurrency(saldoNum)}`}
+                        </div>
+                      )}
                     </TableCell>
                     <TableCell className="px-4 py-3.5 text-center">
                       <CotizacionEstadoBadge estado={cot.estado} isDeleted={isDeleted} />

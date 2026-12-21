@@ -1,7 +1,8 @@
+import { MetodoPago } from '@prisma/client';
 export declare class CreateAbonoDto {
     monto: number;
-    metodoPago?: string;
-    fecha?: string;
+    metodoPago?: MetodoPago;
     referencia?: string;
     notas?: string;
+    fecha?: string;
 }

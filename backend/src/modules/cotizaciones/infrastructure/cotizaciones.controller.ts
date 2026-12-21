@@ -27,11 +27,13 @@ import { ChangeEstadoCotizacionUseCase } from '../application/use-cases/change-e
 import { DuplicateCotizacionUseCase } from '../application/use-cases/duplicate-cotizacion.use-case';
 import { DeleteCotizacionUseCase } from '../application/use-cases/delete-cotizacion.use-case';
 import { RestoreCotizacionUseCase } from '../application/use-cases/restore-cotizacion.use-case';
+import { CotizacionAbonosService } from '../application/services/cotizacion-abonos.service';
 
 import { CreateCotizacionDto } from '../application/dtos/create-cotizacion.dto';
 import { UpdateCotizacionDto } from '../application/dtos/update-cotizacion.dto';
 import { ChangeEstadoCotizacionDto } from '../application/dtos/change-estado-cotizacion.dto';
 import { GetCotizacionesQueryDto } from '../application/dtos/get-cotizaciones-query.dto';
+import { CreateAbonoDto } from '../application/dtos/create-abono.dto';
 
 @ApiTags('Cotizaciones')
 @ApiBearerAuth()
@@ -47,6 +49,7 @@ export class CotizacionesController {
     private readonly duplicateCotizacionUseCase: DuplicateCotizacionUseCase,
     private readonly deleteCotizacionUseCase: DeleteCotizacionUseCase,
     private readonly restoreCotizacionUseCase: RestoreCotizacionUseCase,
+    private readonly abonosService: CotizacionAbonosService,
   ) {}
 
   @Post()
@@ -126,5 +129,22 @@ export class CotizacionesController {
   })
   async restore(@Param('id') id: string) {
     return this.restoreCotizacionUseCase.execute(id);
+  }
+
+  @Post(':id/abonos')
+  @ApiOperation({ summary: 'Registrar un abono o anticipo en la cotización' })
+  @ApiResponse({ status: 201, description: 'Abono registrado exitosamente' })
+  async addAbono(@Param('id') id: string, @Body() dto: CreateAbonoDto) {
+    return this.abonosService.addAbono(id, dto);
+  }
+
+  @Delete(':id/abonos/:abonoId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Eliminar un abono de la cotización' })
+  async removeAbono(
+    @Param('id') id: string,
+    @Param('abonoId') abonoId: string,
+  ) {
+    return this.abonosService.removeAbono(id, abonoId);
   }
 }
