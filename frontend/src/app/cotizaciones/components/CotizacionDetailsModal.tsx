@@ -1,6 +1,7 @@
-import React, { useRef, useEffect, forwardRef } from 'react';
+import React, { useRef, useEffect, useState, forwardRef } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
+import { toast } from 'sonner';
 import {
   Dialog,
   DialogContent,
@@ -11,7 +12,6 @@ import { Button } from '@/components/ui/button';
 import {
   Printer,
   FileText,
-  ShieldCheck,
   Mail,
   Phone,
   MapPin,
@@ -19,12 +19,14 @@ import {
   Edit2,
   MessageCircle,
   CreditCard,
+  Share2,
 } from 'lucide-react';
 import { Cotizacion } from '@/services/cotizaciones.service';
 import { EmpresaConfig } from '@/services/empresa.service';
 import { useEmpresa } from '@/context/EmpresaContext';
 import { formatCurrency as sharedFormatCurrency } from '@/lib/utils';
 import { useIsMounted } from '@/hooks/useIsMounted';
+import { exportElementToPdf } from '@/lib/pdf-export';
 
 interface CotizacionDetailsModalProps {
   open: boolean;
@@ -99,10 +101,17 @@ export function fitDocumentToOnePage(
 
 export function buildWhatsAppQuoteUrl(cotizacion: Cotizacion, empresa?: EmpresaConfig): string {
   const rawPhone = (cotizacion.cliente?.telefono || '').replace(/\D/g, '');
-  const totalFormatted = sharedFormatCurrency(cotizacion.total);
+  const totalNum = Number(cotizacion.total) || 0;
+  const abonadoNum = (cotizacion.abonos || []).reduce((s, a) => s + (Number(a.monto) || 0), 0);
+  const saldoNum = Math.max(0, totalNum - abonadoNum);
+  const totalFormatted = sharedFormatCurrency(totalNum);
   const companyName = empresa?.nombreComercial || 'SegurityMZ';
+  const abonoText =
+    abonadoNum > 0
+      ? ` (Abonado: ${sharedFormatCurrency(abonadoNum)}, Saldo pendiente: ${sharedFormatCurrency(saldoNum)})`
+      : '';
   const text = encodeURIComponent(
-    `Hola ${cotizacion.cliente?.nombre || ''}, te compartimos la propuesta ${cotizacion.folio} de ${companyName} por un total de ${totalFormatted}. Quedamos atentos a cualquier inquietud.`
+    `Hola ${cotizacion.cliente?.nombre || ''}, te compartimos la propuesta ${cotizacion.folio} de ${companyName} por un total de ${totalFormatted}${abonoText}. Quedamos atentos a cualquier inquietud.`
   );
   return rawPhone ? `https://wa.me/${rawPhone}?text=${text}` : `https://wa.me/?text=${text}`;
 }
@@ -158,19 +167,23 @@ export const InvoiceDocument = forwardRef<HTMLDivElement, InvoiceDocumentProps>(
 
     const hasBankInfo = Boolean(empresa.banco && empresa.numeroCuenta);
     const docTitle = DOC_TYPE_TITLE[cotizacion.tipoDocumento || 'COTIZACION'] || 'COTIZACIÓN COMERCIAL';
+    const abonos = cotizacion.abonos || [];
+    const totalNum = Number(cotizacion.total) || 0;
+    const totalAbonado = abonos.reduce((sum, a) => sum + (Number(a.monto) || 0), 0);
+    const saldoPendiente = Math.max(0, totalNum - totalAbonado);
 
     return (
       <div
         ref={ref}
         id="quotation-pdf-document"
-        className="mx-auto w-full max-w-[215.9mm] bg-white text-slate-900 shadow-2xl print:shadow-none border border-slate-200 print:border-0 overflow-hidden print:flex print:flex-col print:min-h-[259.4mm]"
+        className="mx-auto w-[780px] min-w-[780px] print:w-full print:min-w-0 max-w-[215.9mm] bg-white text-slate-900 shadow-2xl print:shadow-none border border-slate-200 print:border-0 overflow-hidden print:flex print:flex-col print:min-h-[259.4mm]"
       >
         {/* Franja superior corporativa */}
         <div className="h-1.5 w-full bg-gradient-to-r from-slate-900 via-blue-700 to-slate-900" />
 
-        <div className="p-6 sm:p-8 print:p-5 space-y-5 print:space-y-4 leading-snug flex-1 flex flex-col">
-          {/* CABECERA CORPORATIVA PRINT-FRIENDLY */}
-          <div className="flex flex-col sm:flex-row print:flex-row justify-between items-start gap-4 border-b border-slate-200 pb-4">
+        <div className="p-7 print:p-5 space-y-5 print:space-y-4 leading-snug flex-1 flex flex-col">
+          {/* CABECERA CORPORATIVA PRINT-FRIENDLY (Siempre 2 columnas como PC) */}
+          <div className="flex flex-row justify-between items-start gap-4 border-b border-slate-200 pb-4">
             <div className="flex items-start gap-3.5 min-w-0">
               {empresa.logoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -252,8 +265,8 @@ export const InvoiceDocument = forwardRef<HTMLDivElement, InvoiceDocumentProps>(
             </div>
           </div>
 
-          {/* CLIENTE Y SITIO DEL PROYECTO */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-3.5">
+          {/* CLIENTE Y SITIO DEL PROYECTO (Siempre 2 columnas como PC) */}
+          <div className="grid grid-cols-2 gap-3.5">
             <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 space-y-1">
               <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500">
                 Cliente / Titular
@@ -397,7 +410,7 @@ export const InvoiceDocument = forwardRef<HTMLDivElement, InvoiceDocumentProps>(
 
           {/* CONDICIONES + DATOS BANCARIOS + RESUMEN ECONÓMICO */}
           <div className="grid grid-cols-12 gap-4 items-start">
-            <div className="col-span-12 sm:col-span-7 print:col-span-7 space-y-2.5">
+            <div className="col-span-7 space-y-2.5">
               <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 text-[10px] space-y-1.5">
                 <p className="text-[9px] font-bold uppercase tracking-wider text-slate-700">
                   Condiciones Comerciales y Garantía
@@ -457,9 +470,37 @@ export const InvoiceDocument = forwardRef<HTMLDivElement, InvoiceDocumentProps>(
                   </div>
                 </div>
               )}
+              {abonos.length > 0 && (
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50/40 p-3 text-[10px] space-y-1.5 print:break-inside-avoid">
+                  <div className="flex items-center justify-between border-b border-emerald-200/80 pb-1">
+                    <p className="text-[9px] font-bold uppercase tracking-wider text-emerald-800">
+                      Detalle de Abonos y Anticipos
+                    </p>
+                    <span className="font-mono text-[9.5px] font-bold text-emerald-800">
+                      Total Abonado: {formatCurrency(totalAbonado)}
+                    </span>
+                  </div>
+                  <div className="space-y-1">
+                    {abonos.map((abono, idx) => (
+                      <div
+                        key={abono.id || idx}
+                        className="flex items-center justify-between gap-2 text-slate-700"
+                      >
+                        <span className="truncate">
+                          {formatDate(abono.fecha)} · {abono.metodoPago}
+                          {abono.referencia ? ` (Ref: ${abono.referencia})` : ''}
+                        </span>
+                        <span className="font-mono font-semibold text-emerald-700 tabular-nums shrink-0">
+                          {formatCurrency(abono.monto)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
-            <div className="col-span-12 sm:col-span-5 print:col-span-5 rounded-lg border border-slate-300 bg-slate-50 p-3.5 space-y-2">
+            <div className="col-span-5 rounded-lg border border-slate-300 bg-slate-50 p-3.5 space-y-2">
               <p className="text-[9px] font-bold uppercase tracking-wider text-slate-600 border-b border-slate-200 pb-1">
                 Resumen Económico
               </p>
@@ -522,6 +563,25 @@ export const InvoiceDocument = forwardRef<HTMLDivElement, InvoiceDocumentProps>(
                     {formatCurrency(cotizacion.total)}
                   </span>
                 </div>
+
+                {abonos.length > 0 && (
+                  <div className="mt-2 rounded-lg border border-slate-200 bg-white px-3 py-2 space-y-1 text-[10.5px]">
+                    <div className="flex justify-between text-emerald-700 font-semibold">
+                      <span>Total Abonado ({abonos.length}):</span>
+                      <span className="font-mono tabular-nums">- {formatCurrency(totalAbonado)}</span>
+                    </div>
+                    <div className="flex justify-between border-t border-slate-200 pt-1 font-bold text-slate-900">
+                      <span>{saldoPendiente <= 0 ? 'Estado de Pago:' : 'Saldo Pendiente:'}</span>
+                      <span
+                        className={`font-mono tabular-nums ${
+                          saldoPendiente <= 0 ? 'text-emerald-700' : 'text-amber-700'
+                        }`}
+                      >
+                        {saldoPendiente <= 0 ? 'PAGADO 100%' : formatCurrency(saldoPendiente)}
+                      </span>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -573,6 +633,7 @@ export function CotizacionDetailsModal({
   const printRef = useRef<HTMLDivElement>(null);
   const printWrapperRef = useRef<HTMLDivElement>(null);
   const mounted = useIsMounted();
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   useEffect(() => {
     const itemCount = cotizacion?.detalles?.length ?? 0;
@@ -640,6 +701,26 @@ export function CotizacionDetailsModal({
     window.print();
   };
 
+  const handleExportPdf = async () => {
+    if (!printRef.current) return;
+    setExportingPdf(true);
+    try {
+      const outcome = await exportElementToPdf({
+        element: printRef.current,
+        filename: `${cotizacion.folio}-${(cotizacion.cliente?.nombre || 'Cliente').replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`,
+        shareTitle: `Cotización ${cotizacion.folio}`,
+        shareText: `Cotización ${cotizacion.folio} - ${empresa.nombreComercial || 'SegurityMZ'}`,
+      });
+      if (outcome === 'downloaded') {
+        toast.success('PDF descargado correctamente');
+      }
+    } catch {
+      toast.error('No se pudo generar el PDF');
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
   const invoiceProps: InvoiceDocumentProps = {
     cotizacion,
     empresa,
@@ -657,22 +738,20 @@ export function CotizacionDetailsModal({
             margin: ${PAGE_MARGIN_MM}mm;
           }
           html, body {
+            background: #ffffff !important;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
             height: auto !important;
             overflow: visible !important;
           }
-          body * { visibility: hidden; }
-          #quotation-print-area,
-          #quotation-print-area * { visibility: visible; }
+          body > *:not(#quotation-print-area) {
+            display: none !important;
+          }
           #quotation-print-area {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            margin: 0;
-            padding: 0;
-            page-break-after: avoid;
+            display: block !important;
+            width: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
           }
         }
       `}</style>
@@ -715,18 +794,28 @@ export function CotizacionDetailsModal({
                   </Link>
                 )}
               <Button
+                variant="outline"
+                size="sm"
+                disabled={exportingPdf}
+                onClick={handleExportPdf}
+                className="border-zinc-700 bg-zinc-800/80 hover:bg-zinc-700 text-zinc-100 text-xs h-8 px-3 gap-1.5 font-medium cursor-pointer"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+                {exportingPdf ? 'Generando...' : 'Enviar / PDF'}
+              </Button>
+              <Button
                 variant="default"
                 size="sm"
                 onClick={handlePrintPDF}
                 className="bg-blue-600 hover:bg-blue-500 text-white shadow-sm text-xs h-8 px-3 gap-1.5 font-medium cursor-pointer"
               >
                 <Printer className="h-3.5 w-3.5" />
-                Imprimir / PDF
+                Imprimir
               </Button>
             </div>
           </DialogHeader>
 
-          <div className="p-4 sm:p-6 bg-zinc-950">
+          <div className="p-3 sm:p-6 bg-zinc-950 overflow-x-auto">
             <InvoiceDocument {...invoiceProps} />
           </div>
         </DialogContent>

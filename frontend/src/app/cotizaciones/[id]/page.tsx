@@ -4,9 +4,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, Copy, Edit2, FileText, MessageCircle, Printer, Share2, Wrench } from 'lucide-react';
+import { ArrowLeft, Copy, Download, Edit2, FileText, MessageCircle, Printer, Share2, Wrench } from 'lucide-react';
 import { toast } from 'sonner';
-import { cotizacionesService, Cotizacion } from '@/services/cotizaciones.service';
+import { cotizacionesService, Cotizacion, CotizacionEstado } from '@/services/cotizaciones.service';
 import {
   InvoiceDocument,
   fitDocumentToOnePage,
@@ -17,6 +17,7 @@ import { CotizacionEstadoBadge, PageHeader, TableLoadingState } from '@/componen
 import { CotizacionAbonosPanel } from '../components/CotizacionAbonosPanel';
 import { Button } from '@/components/ui/button';
 import { formatCurrency, getErrorMessage } from '@/lib/utils';
+import { exportElementToPdf } from '@/lib/pdf-export';
 import { useIsMounted } from '@/hooks/useIsMounted';
 import { useEmpresa } from '@/context/EmpresaContext';
 
@@ -26,6 +27,7 @@ export default function CotizacionDetallePage() {
   const { empresa } = useEmpresa();
   const [cotizacion, setCotizacion] = useState<Cotizacion | null>(null);
   const [loading, setLoading] = useState(true);
+  const [exportingPdf, setExportingPdf] = useState(false);
   const mounted = useIsMounted();
 
   const printRef = useRef<HTMLDivElement>(null);
@@ -130,15 +132,35 @@ export default function CotizacionDetallePage() {
   };
 
   const handleNativeShare = async () => {
-    if (!cotizacion || typeof navigator === 'undefined' || !navigator.share) return;
+    if (!cotizacion || !printRef.current) return;
+    setExportingPdf(true);
     try {
-      await navigator.share({
-        title: `Cotización ${cotizacion.folio}`,
-        text: `Cotización ${cotizacion.folio} para ${cotizacion.cliente?.nombre || 'Cliente'} - Total: ${formatCurrency(cotizacion.total)}`,
-        url: window.location.href,
+      const safeClient = (cotizacion.cliente?.nombre || 'Cliente').replace(/[^a-zA-Z0-9_-]/g, '_');
+      const outcome = await exportElementToPdf({
+        element: printRef.current,
+        filename: `${cotizacion.folio}-${safeClient}.pdf`,
+        shareTitle: `Cotización ${cotizacion.folio}`,
+        shareText: `Cotización ${cotizacion.folio} para ${cotizacion.cliente?.nombre || 'Cliente'} - Total: ${formatCurrency(cotizacion.total)}`,
+        mode: 'share-or-download',
       });
+      if (outcome === 'downloaded') {
+        toast.success('PDF descargado correctamente');
+      }
     } catch {
-      // Usuario canceló el Share Sheet
+      toast.error('No se pudo generar el PDF para compartir');
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
+  const handleEstadoChange = async (nextEstado: CotizacionEstado) => {
+    if (!cotizacion || nextEstado === cotizacion.estado) return;
+    try {
+      const updated = await cotizacionesService.changeEstado(cotizacion.id, nextEstado);
+      setCotizacion((prev) => (prev ? { ...prev, estado: updated.estado } : updated));
+      toast.success(`Estado cambiado a ${nextEstado}`);
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'No se pudo cambiar el estado'));
     }
   };
 
@@ -160,20 +182,20 @@ export default function CotizacionDetallePage() {
         @media print {
           @page { size: letter; margin: ${PAGE_MARGIN_MM}mm; }
           html, body {
+            background: #ffffff !important;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
             height: auto !important;
             overflow: visible !important;
           }
-          body * { visibility: hidden; }
-          #quotation-print-area, #quotation-print-area * { visibility: visible; }
+          body > *:not(#quotation-print-area) {
+            display: none !important;
+          }
           #quotation-print-area {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            margin: 0;
-            padding: 0;
+            display: block !important;
+            width: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
           }
         }
       `}</style>
@@ -202,17 +224,34 @@ export default function CotizacionDetallePage() {
                 <MessageCircle className="h-3.5 w-3.5" />
                 WhatsApp
               </a>
-              {mounted && typeof navigator !== 'undefined' && 'share' in navigator && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleNativeShare}
-                  className="h-9 border-zinc-800 bg-zinc-900/70 text-zinc-300 hover:bg-zinc-800 hover:text-white text-xs cursor-pointer"
+              {!cotizacion.deletedAt && (
+                <select
+                  value={cotizacion.estado}
+                  onChange={(e) => handleEstadoChange(e.target.value as CotizacionEstado)}
+                  aria-label="Cambiar estado de cotización"
+                  className="h-9 rounded-lg border border-zinc-800 bg-zinc-900/90 px-2.5 text-xs font-medium text-zinc-200 focus:border-blue-500 focus:outline-none"
                 >
-                  <Share2 className="h-3.5 w-3.5 mr-1.5" />
-                  Compartir
-                </Button>
+                  <option value="BORRADOR">Borrador</option>
+                  <option value="ENVIADA">Enviada</option>
+                  <option value="APROBADA">Aprobada</option>
+                  <option value="RECHAZADA">Rechazada</option>
+                  <option value="VENCIDA">Vencida</option>
+                </select>
               )}
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={exportingPdf}
+                onClick={handleNativeShare}
+                className="h-9 border-blue-500/40 bg-blue-600/15 text-blue-300 hover:bg-blue-600/25 text-xs cursor-pointer gap-1.5"
+              >
+                {mounted && typeof navigator !== 'undefined' && 'share' in navigator ? (
+                  <Share2 className="h-3.5 w-3.5" />
+                ) : (
+                  <Download className="h-3.5 w-3.5" />
+                )}
+                {exportingPdf ? 'Generando PDF...' : 'Enviar / PDF'}
+              </Button>
               <Button
                 variant="outline"
                 size="sm"
@@ -268,8 +307,8 @@ export default function CotizacionDetallePage() {
         onUpdated={loadCotizacion}
       />
 
-      {/* Vista previa WYSIWYG hoja blanca centrada */}
-      <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/50 p-4 sm:p-8 print:hidden">
+      {/* Vista previa WYSIWYG hoja blanca centrada (scroll horizontal en móvil para mantener diseño exacto de PC) */}
+      <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/50 p-3 sm:p-8 overflow-x-auto print:hidden">
         <InvoiceDocument
           cotizacion={cotizacion}
           empresa={empresa}
