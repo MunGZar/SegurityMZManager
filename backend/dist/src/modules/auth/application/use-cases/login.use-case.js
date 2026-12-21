@@ -62,21 +62,26 @@ let LoginUseCase = class LoginUseCase {
     }
     async execute(dto) {
         const user = await this.authRepository.findByEmail(dto.email);
-        if (!user) {
-            throw new common_1.UnauthorizedException('Credenciales incorrectas');
+        if (!user || !user.activo || user.deletedAt) {
+            throw new common_1.UnauthorizedException('Credenciales incorrectas o usuario inactivo');
         }
         const isPasswordValid = await bcrypt.compare(dto.password, user.password);
         if (!isPasswordValid) {
             throw new common_1.UnauthorizedException('Credenciales incorrectas');
         }
-        const payload = { sub: user.id, email: user.email, nombre: user.nombre };
+        const payload = {
+            sub: user.id,
+            email: user.email,
+            nombre: user.nombre,
+            rol: user.rol,
+        };
         const accessToken = this.jwtService.sign(payload, {
-            secret: this.configService.get('JWT_ACCESS_SECRET'),
-            expiresIn: '15m',
+            secret: this.configService.getOrThrow('JWT_ACCESS_SECRET'),
+            expiresIn: '24h',
         });
         const refreshToken = this.jwtService.sign({ sub: user.id }, {
-            secret: this.configService.get('JWT_REFRESH_SECRET'),
-            expiresIn: '7d',
+            secret: this.configService.getOrThrow('JWT_REFRESH_SECRET'),
+            expiresIn: '24h',
         });
         const saltRounds = 10;
         const hashedRefreshToken = await bcrypt.hash(refreshToken, saltRounds);
@@ -88,6 +93,7 @@ let LoginUseCase = class LoginUseCase {
                 id: user.id,
                 email: user.email,
                 nombre: user.nombre,
+                rol: user.rol,
             },
         };
     }

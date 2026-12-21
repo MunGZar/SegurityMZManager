@@ -18,47 +18,47 @@ export declare class MarcasController {
     create(createMarcaDto: CreateMarcaDto): Promise<{
         id: string;
         nombre: string;
+        activo: boolean;
+        deletedAt: Date | null;
         createdAt: Date;
         updatedAt: Date;
         descripcion: string | null;
-        activo: boolean;
-        deletedAt: Date | null;
     }>;
     findAll(query: GetMarcasQueryDto): Promise<import("../../domain/marcas.repository.interface").PaginatedMarcas>;
     findOne(id: string): Promise<{
         id: string;
         nombre: string;
+        activo: boolean;
+        deletedAt: Date | null;
         createdAt: Date;
         updatedAt: Date;
         descripcion: string | null;
-        activo: boolean;
-        deletedAt: Date | null;
     }>;
     update(id: string, updateMarcaDto: UpdateMarcaDto): Promise<{
         id: string;
         nombre: string;
+        activo: boolean;
+        deletedAt: Date | null;
         createdAt: Date;
         updatedAt: Date;
         descripcion: string | null;
-        activo: boolean;
-        deletedAt: Date | null;
     }>;
     remove(id: string): Promise<{
         id: string;
         nombre: string;
+        activo: boolean;
+        deletedAt: Date | null;
         createdAt: Date;
         updatedAt: Date;
         descripcion: string | null;
-        activo: boolean;
-        deletedAt: Date | null;
     }>;
     restore(id: string): Promise<{
         id: string;
         nombre: string;
+        activo: boolean;
+        deletedAt: Date | null;
         createdAt: Date;
         updatedAt: Date;
         descripcion: string | null;
-        activo: boolean;
-        deletedAt: Date | null;
     }>;
 }

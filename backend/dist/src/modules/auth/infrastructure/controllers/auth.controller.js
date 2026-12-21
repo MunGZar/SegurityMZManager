@@ -22,7 +22,7 @@ const login_dto_1 = require("../../application/dtos/login.dto");
 const jwt_auth_guard_1 = require("../guards/jwt-auth.guard");
 const jwt_refresh_guard_1 = require("../guards/jwt-refresh.guard");
 const throttler_1 = require("@nestjs/throttler");
-const REFRESH_COOKIE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
+const REFRESH_COOKIE_MAX_AGE = 24 * 60 * 60 * 1000;
 function getRefreshCookieOptions() {
     const isProd = process.env.NODE_ENV === 'production';
     return {
@@ -47,6 +47,7 @@ let AuthController = class AuthController {
         res.cookie('refreshToken', result.refreshToken, getRefreshCookieOptions());
         return {
             accessToken: result.accessToken,
+            refreshToken: result.refreshToken,
             user: result.user,
         };
     }
@@ -56,6 +57,7 @@ let AuthController = class AuthController {
         res.cookie('refreshToken', result.refreshToken, getRefreshCookieOptions());
         return {
             accessToken: result.accessToken,
+            refreshToken: result.refreshToken,
             user: result.user,
         };
     }

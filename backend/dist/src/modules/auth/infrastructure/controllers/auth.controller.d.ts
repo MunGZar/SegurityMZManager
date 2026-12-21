@@ -10,18 +10,22 @@ export declare class AuthController {
     constructor(loginUseCase: LoginUseCase, logoutUseCase: LogoutUseCase, refreshTokenUseCase: RefreshTokenUseCase);
     login(dto: LoginDto, res: Response): Promise<{
         accessToken: string;
+        refreshToken: string;
         user: {
             id: string;
             email: string;
             nombre: string;
+            rol: import("@prisma/client").$Enums.UsuarioRol;
         };
     }>;
     refresh(req: Request, res: Response): Promise<{
         accessToken: string;
+        refreshToken: string;
         user: {
             id: string;
             email: string;
             nombre: string;
+            rol: import("@prisma/client").$Enums.UsuarioRol;
         };
     }>;
     logout(req: Request, res: Response): Promise<void>;

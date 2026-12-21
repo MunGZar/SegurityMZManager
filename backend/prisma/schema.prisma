@@ -7,16 +7,27 @@ generator client {
 }
 
 // -------------------------------------------------------------
-// Módulo: Seguridad / Admin (Un solo usuario)
+// Módulo: Seguridad / Usuarios
 // -------------------------------------------------------------
+enum UsuarioRol {
+  ADMIN
+  OPERADOR
+}
+
 model Usuario {
-  id           String   @id @default(uuid())
-  email        String   @unique
-  password     String
-  nombre       String
-  refreshToken String?  @db.Text
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id             String     @id @default(uuid())
+  email          String     @unique
+  password       String
+  nombre         String
+  rol            UsuarioRol @default(ADMIN)
+  activo         Boolean    @default(true)
+  refreshToken   String?    @db.Text
+  lastActivityAt DateTime   @default(now())
+  deletedAt      DateTime?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  @@index([deletedAt, activo])
 }
 
 // -------------------------------------------------------------

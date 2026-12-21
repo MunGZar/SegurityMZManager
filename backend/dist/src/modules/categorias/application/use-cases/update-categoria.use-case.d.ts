@@ -6,10 +6,10 @@ export declare class UpdateCategoriaUseCase {
     execute(id: string, dto: UpdateCategoriaDto): Promise<{
         id: string;
         nombre: string;
+        activo: boolean;
+        deletedAt: Date | null;
         createdAt: Date;
         updatedAt: Date;
         descripcion: string | null;
-        activo: boolean;
-        deletedAt: Date | null;
     }>;
 }

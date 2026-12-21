@@ -19,6 +19,7 @@ import {
   PanelLeftOpen,
   X,
   Settings,
+  Shield,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
@@ -29,6 +30,7 @@ interface MenuItem {
   href: string;
   icon: React.ComponentType<{ className?: string }>;
   flag?: keyof FeatureFlags;
+  adminOnly?: boolean;
 }
 
 interface MenuGroup {
@@ -62,7 +64,10 @@ const menuGroups: MenuGroup[] = [
   },
   {
     label: 'Sistema',
-    items: [{ name: 'Configuración', href: '/configuracion', icon: Settings }],
+    items: [
+      { name: 'Usuarios', href: '/usuarios', icon: Shield, adminOnly: true },
+      { name: 'Configuración', href: '/configuracion', icon: Settings },
+    ],
   },
 ];
 
@@ -144,7 +149,9 @@ export function Sidebar({
         <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4 custom-scrollbar">
           {menuGroups.map((group) => {
             const visibleItems = group.items.filter(
-              (item) => !item.flag || isFeatureEnabled(item.flag)
+              (item) =>
+                (!item.flag || isFeatureEnabled(item.flag)) &&
+                (!item.adminOnly || user?.rol !== 'OPERADOR')
             );
             if (visibleItems.length === 0) return null;
 

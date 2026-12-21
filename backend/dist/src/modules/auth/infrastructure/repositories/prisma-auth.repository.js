@@ -30,7 +30,10 @@ let PrismaAuthRepository = class PrismaAuthRepository {
     async updateRefreshToken(id, hashedToken) {
         await this.prisma.usuario.update({
             where: { id },
-            data: { refreshToken: hashedToken },
+            data: {
+                refreshToken: hashedToken,
+                ...(hashedToken ? { lastActivityAt: new Date() } : {}),
+            },
         });
     }
 };

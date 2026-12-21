@@ -1,12 +1,68 @@
+const INACTIVITY_LIMIT_MS = 24 * 60 * 60 * 1000;
+const ACCESS_KEY = 'smz_access_token';
+const REFRESH_KEY = 'smz_refresh_token';
+const ACTIVITY_KEY = 'smz_last_activity';
+
 let memoryToken: string | null = null;
 let refreshPromise: Promise<string> | null = null;
 
+function safeGetStorage(key: string): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeSetStorage(key: string, value: string | null) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function touchActivity() {
+  safeSetStorage(ACTIVITY_KEY, String(Date.now()));
+}
+
+export function isSessionExpiredByInactivity(): boolean {
+  const raw = safeGetStorage(ACTIVITY_KEY);
+  if (!raw) return false;
+  const last = Number(raw);
+  if (!Number.isFinite(last)) return false;
+  return Date.now() - last > INACTIVITY_LIMIT_MS;
+}
+
 export function getAccessToken(): string | null {
+  if (!memoryToken) {
+    memoryToken = safeGetStorage(ACCESS_KEY);
+  }
   return memoryToken;
 }
 
 export function setAccessToken(token: string | null) {
   memoryToken = token;
+  safeSetStorage(ACCESS_KEY, token);
+  if (token) touchActivity();
+}
+
+export function getRefreshToken(): string | null {
+  return safeGetStorage(REFRESH_KEY);
+}
+
+export function setRefreshToken(token: string | null) {
+  safeSetStorage(REFRESH_KEY, token);
+}
+
+export function clearSessionTokens() {
+  memoryToken = null;
+  safeSetStorage(ACCESS_KEY, null);
+  safeSetStorage(REFRESH_KEY, null);
+  safeSetStorage(ACTIVITY_KEY, null);
 }
 
 const RAW_API_URL = process.env.NEXT_PUBLIC_API_URL || '/api';
@@ -25,8 +81,9 @@ export function getApiBaseUrl(): string {
 
 export async function uploadFormData<T>(path: string, formData: FormData): Promise<T> {
   const headers: Record<string, string> = {};
-  if (memoryToken) {
-    headers['Authorization'] = `Bearer ${memoryToken}`;
+  const token = getAccessToken();
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
   }
 
   let response = await fetch(`${API_URL}${path}`, {
@@ -70,8 +127,9 @@ export async function fetchApi<T>(path: string, options: RequestInit = {}): Prom
     ...(options.headers as Record<string, string> || {}),
   };
 
-  if (memoryToken) {
-    headers['Authorization'] = `Bearer ${memoryToken}`;
+  const token = getAccessToken();
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
   }
 
   options.credentials = 'include';
@@ -105,11 +163,13 @@ export async function fetchApi<T>(path: string, options: RequestInit = {}): Prom
       }
 
       if (retryResponse.status === 204) {
+        touchActivity();
         return {} as T;
       }
+      touchActivity();
       return retryResponse.json();
-    } catch (error) {
-      setAccessToken(null);
+    } catch {
+      clearSessionTokens();
       throw new Error('Sesión expirada');
     }
   }
@@ -122,10 +182,11 @@ export async function fetchApi<T>(path: string, options: RequestInit = {}): Prom
       if (Array.isArray(errorMessage)) {
         errorMessage = errorMessage.join(', ');
       }
-    } catch (_) {}
+    } catch {}
     throw new Error(errorMessage);
   }
 
+  touchActivity();
   if (response.status === 204) {
     return {} as T;
   }
@@ -140,11 +201,17 @@ async function refreshAccessToken(): Promise<string> {
 
   refreshPromise = (async () => {
     try {
+      const storedRefresh = getRefreshToken();
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
+      if (storedRefresh) {
+        headers['x-refresh-token'] = storedRefresh;
+      }
+
       const res = await fetch(`${API_URL}/auth/refresh`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers,
         credentials: 'include',
       });
 
@@ -155,9 +222,13 @@ async function refreshAccessToken(): Promise<string> {
       const data = await res.json();
       const token = data.accessToken;
       setAccessToken(token);
+      if (data.refreshToken) {
+        setRefreshToken(data.refreshToken);
+      }
+      touchActivity();
       return token;
     } catch (err) {
-      setAccessToken(null);
+      clearSessionTokens();
       throw err;
     } finally {
       refreshPromise = null;

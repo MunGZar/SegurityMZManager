@@ -44,9 +44,9 @@ export declare class GetDashboardSummaryUseCase {
             };
         } & {
             id: string;
+            deletedAt: Date | null;
             createdAt: Date;
             updatedAt: Date;
-            deletedAt: Date | null;
             observaciones: string | null;
             folio: string;
             clienteId: string;
@@ -77,9 +77,9 @@ export declare class GetDashboardSummaryUseCase {
             };
         } & {
             id: string;
+            deletedAt: Date | null;
             createdAt: Date;
             updatedAt: Date;
-            deletedAt: Date | null;
             direccion: string | null;
             observaciones: string | null;
             garantiaMeses: number;
@@ -112,9 +112,9 @@ export declare class GetDashboardSummaryUseCase {
             } | null;
         } & {
             id: string;
+            deletedAt: Date | null;
             createdAt: Date;
             updatedAt: Date;
-            deletedAt: Date | null;
             observaciones: string | null;
             folio: string;
             clienteId: string;

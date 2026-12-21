@@ -7,6 +7,7 @@ interface JwtPayload {
   sub: string;
   email: string;
   nombre: string;
+  rol?: string;
 }
 
 @Injectable()
@@ -23,6 +24,11 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     if (!payload || !payload.sub) {
       throw new UnauthorizedException('Token inválido o expirado');
     }
-    return { id: payload.sub, email: payload.email, nombre: payload.nombre };
+    return {
+      id: payload.sub,
+      email: payload.email,
+      nombre: payload.nombre,
+      rol: payload.rol || 'ADMIN',
+    };
   }
 }
