@@ -480,16 +480,23 @@ export const InvoiceDocument = forwardRef<HTMLDivElement, InvoiceDocumentProps>(
                       Total Abonado: {formatCurrency(totalAbonado)}
                     </span>
                   </div>
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     {abonos.map((abono, idx) => (
                       <div
                         key={abono.id || idx}
-                        className="flex items-center justify-between gap-2 text-slate-700"
+                        className="flex items-start justify-between gap-2 text-slate-700"
                       >
-                        <span className="truncate">
-                          {formatDate(abono.fecha)} · {abono.metodoPago}
-                          {abono.referencia ? ` (Ref: ${abono.referencia})` : ''}
-                        </span>
+                        <div className="min-w-0">
+                          <div className="font-medium">
+                            {formatDate(abono.fecha)} · {abono.metodoPago}
+                            {abono.referencia ? ` (Ref: ${abono.referencia})` : ''}
+                          </div>
+                          {abono.notas && (
+                            <p className="text-[9.5px] text-slate-600 leading-snug break-words">
+                              {abono.notas}
+                            </p>
+                          )}
+                        </div>
                         <span className="font-mono font-semibold text-emerald-700 tabular-nums shrink-0">
                           {formatCurrency(abono.monto)}
                         </span>
