@@ -19,6 +19,7 @@ const change_estado_cotizacion_use_case_1 = require("../application/use-cases/ch
 const duplicate_cotizacion_use_case_1 = require("../application/use-cases/duplicate-cotizacion.use-case");
 const delete_cotizacion_use_case_1 = require("../application/use-cases/delete-cotizacion.use-case");
 const restore_cotizacion_use_case_1 = require("../application/use-cases/restore-cotizacion.use-case");
+const cotizacion_abonos_service_1 = require("../application/services/cotizacion-abonos.service");
 let CotizacionesModule = class CotizacionesModule {
 };
 exports.CotizacionesModule = CotizacionesModule;
@@ -38,6 +39,7 @@ exports.CotizacionesModule = CotizacionesModule = __decorate([
             duplicate_cotizacion_use_case_1.DuplicateCotizacionUseCase,
             delete_cotizacion_use_case_1.DeleteCotizacionUseCase,
             restore_cotizacion_use_case_1.RestoreCotizacionUseCase,
+            cotizacion_abonos_service_1.CotizacionAbonosService,
         ],
         exports: [cotizaciones_repository_interface_1.ICotizacionesRepository, get_cotizacion_by_id_use_case_1.GetCotizacionByIdUseCase],
     })

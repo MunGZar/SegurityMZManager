@@ -42,6 +42,11 @@ let PrismaCotizacionesRepository = class PrismaCotizacionesRepository {
                     },
                 },
             },
+            abonos: {
+                orderBy: {
+                    fecha: 'desc',
+                },
+            },
         };
     }
     async generateNextFolio() {
