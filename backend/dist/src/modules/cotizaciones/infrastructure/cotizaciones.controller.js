@@ -28,6 +28,8 @@ const create_cotizacion_dto_1 = require("../application/dtos/create-cotizacion.d
 const update_cotizacion_dto_1 = require("../application/dtos/update-cotizacion.dto");
 const change_estado_cotizacion_dto_1 = require("../application/dtos/change-estado-cotizacion.dto");
 const get_cotizaciones_query_dto_1 = require("../application/dtos/get-cotizaciones-query.dto");
+const create_abono_dto_1 = require("../application/dtos/create-abono.dto");
+const cotizacion_abonos_service_1 = require("../application/services/cotizacion-abonos.service");
 let CotizacionesController = class CotizacionesController {
     createCotizacionUseCase;
     getAllCotizacionesUseCase;
@@ -37,7 +39,8 @@ let CotizacionesController = class CotizacionesController {
     duplicateCotizacionUseCase;
     deleteCotizacionUseCase;
     restoreCotizacionUseCase;
-    constructor(createCotizacionUseCase, getAllCotizacionesUseCase, getCotizacionByIdUseCase, updateCotizacionUseCase, changeEstadoCotizacionUseCase, duplicateCotizacionUseCase, deleteCotizacionUseCase, restoreCotizacionUseCase) {
+    cotizacionAbonosService;
+    constructor(createCotizacionUseCase, getAllCotizacionesUseCase, getCotizacionByIdUseCase, updateCotizacionUseCase, changeEstadoCotizacionUseCase, duplicateCotizacionUseCase, deleteCotizacionUseCase, restoreCotizacionUseCase, cotizacionAbonosService) {
         this.createCotizacionUseCase = createCotizacionUseCase;
         this.getAllCotizacionesUseCase = getAllCotizacionesUseCase;
         this.getCotizacionByIdUseCase = getCotizacionByIdUseCase;
@@ -46,6 +49,7 @@ let CotizacionesController = class CotizacionesController {
         this.duplicateCotizacionUseCase = duplicateCotizacionUseCase;
         this.deleteCotizacionUseCase = deleteCotizacionUseCase;
         this.restoreCotizacionUseCase = restoreCotizacionUseCase;
+        this.cotizacionAbonosService = cotizacionAbonosService;
     }
     async create(dto) {
         return this.createCotizacionUseCase.execute(dto);
@@ -58,6 +62,12 @@ let CotizacionesController = class CotizacionesController {
     }
     async update(id, dto) {
         return this.updateCotizacionUseCase.execute(id, dto);
+    }
+    async addAbono(id, dto) {
+        return this.cotizacionAbonosService.addAbono(id, dto);
+    }
+    async removeAbono(id, abonoId) {
+        return this.cotizacionAbonosService.removeAbono(id, abonoId);
     }
     async changeEstado(id, dto) {
         return this.changeEstadoCotizacionUseCase.execute(id, dto.estado);
@@ -113,6 +123,25 @@ __decorate([
     __metadata("design:paramtypes", [String, update_cotizacion_dto_1.UpdateCotizacionDto]),
     __metadata("design:returntype", Promise)
 ], CotizacionesController.prototype, "update", null);
+__decorate([
+    (0, common_1.Post)(':id/abonos'),
+    (0, swagger_1.ApiOperation)({ summary: 'Registrar un abono o anticipo a la cotización' }),
+    __param(0, (0, common_1.Param)('id')),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, create_abono_dto_1.CreateAbonoDto]),
+    __metadata("design:returntype", Promise)
+], CotizacionesController.prototype, "addAbono", null);
+__decorate([
+    (0, common_1.Delete)(':id/abonos/:abonoId'),
+    (0, common_1.HttpCode)(common_1.HttpStatus.NO_CONTENT),
+    (0, swagger_1.ApiOperation)({ summary: 'Eliminar un abono registrado en la cotización' }),
+    __param(0, (0, common_1.Param)('id')),
+    __param(1, (0, common_1.Param)('abonoId')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, String]),
+    __metadata("design:returntype", Promise)
+], CotizacionesController.prototype, "removeAbono", null);
 __decorate([
     (0, common_1.Patch)(':id/estado'),
     (0, swagger_1.ApiOperation)({
@@ -178,6 +207,7 @@ exports.CotizacionesController = CotizacionesController = __decorate([
         change_estado_cotizacion_use_case_1.ChangeEstadoCotizacionUseCase,
         duplicate_cotizacion_use_case_1.DuplicateCotizacionUseCase,
         delete_cotizacion_use_case_1.DeleteCotizacionUseCase,
-        restore_cotizacion_use_case_1.RestoreCotizacionUseCase])
+        restore_cotizacion_use_case_1.RestoreCotizacionUseCase,
+        cotizacion_abonos_service_1.CotizacionAbonosService])
 ], CotizacionesController);
 //# sourceMappingURL=cotizaciones.controller.js.map

@@ -1,4 +1,4 @@
-import { Cotizacion, CotizacionDetalle, Cliente, Producto, CotizacionEstado } from '@prisma/client';
+import { Cotizacion, CotizacionAbono, CotizacionDetalle, Cliente, Producto, CotizacionEstado } from '@prisma/client';
 import { CreateCotizacionDto } from '../application/dtos/create-cotizacion.dto';
 import { UpdateCotizacionDto } from '../application/dtos/update-cotizacion.dto';
 import { GetCotizacionesQueryDto } from '../application/dtos/get-cotizaciones-query.dto';
@@ -13,6 +13,7 @@ export type CotizacionConDetalles = Cotizacion & {
     detalles: (CotizacionDetalle & {
         producto?: Producto | null;
     })[];
+    abonos?: CotizacionAbono[];
 };
 export interface PaginatedCotizaciones {
     data: CotizacionConDetalles[];
