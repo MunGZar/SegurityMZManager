@@ -37,9 +37,17 @@ export function CotizacionAbonosPanel({
   cotizacion,
   onUpdated,
 }: CotizacionAbonosPanelProps) {
+  const getTodayLocal = () => {
+    const now = new Date();
+    return new Date(now.getTime() - now.getTimezoneOffset() * 60000)
+      .toISOString()
+      .split('T')[0];
+  };
+
   const [modalOpen, setModalOpen] = useState(false);
   const [monto, setMonto] = useState<string>('');
   const [metodoPago, setMetodoPago] = useState<MetodoPago>('TRANSFERENCIA');
+  const [fecha, setFecha] = useState<string>(getTodayLocal);
   const [referencia, setReferencia] = useState('');
   const [notas, setNotas] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -60,6 +68,7 @@ export function CotizacionAbonosPanel({
     const defaultMonto = saldoPendiente > 0 ? Math.round(saldoPendiente / 2) : 0;
     setMonto(defaultMonto > 0 ? String(defaultMonto) : '');
     setMetodoPago('TRANSFERENCIA');
+    setFecha(getTodayLocal());
     setReferencia('');
     setNotas('');
     setModalOpen(true);
@@ -78,6 +87,7 @@ export function CotizacionAbonosPanel({
       await cotizacionesService.addAbono(cotizacion.id, {
         monto: numericMonto,
         metodoPago,
+        fecha: fecha ? `${fecha}T12:00:00` : undefined,
         referencia: referencia.trim() || undefined,
         notas: notas.trim() || undefined,
       });
@@ -270,7 +280,20 @@ export function CotizacionAbonosPanel({
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-zinc-300">
+                Fecha del abono
+              </label>
+              <Input
+                type="date"
+                value={fecha}
+                onChange={(e) => setFecha(e.target.value)}
+                className="h-10 bg-zinc-950/80 border-zinc-800 text-zinc-100"
+                required
+              />
+            </div>
+
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-zinc-300">
                 Método de pago
