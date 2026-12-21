@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   ArrowUp,
   ArrowDown,
+  Bot,
   ChevronDown,
   ChevronUp,
   FileText,
@@ -38,6 +39,8 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Modal, PageHeader, SearchableSelect } from '@/components/shared';
 import { ClienteFormModal } from '@/app/clientes/components/ClienteFormModal';
+import { AiQuoteAssistantModal } from './AiQuoteAssistantModal';
+import { AiDraftQuoteItem } from '@/services/ai-agent.service';
 
 interface FormItem {
   productoId?: string;
@@ -127,6 +130,7 @@ export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEd
   const [quickClientOpen, setQuickClientOpen] = useState(false);
   const [catalogModalOpen, setCatalogModalOpen] = useState(false);
   const [conditionsOpen, setConditionsOpen] = useState(false);
+  const [aiModalOpen, setAiModalOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -524,7 +528,16 @@ export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEd
                   </span>
                 </h2>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setAiModalOpen(true)}
+                    className="h-9 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs cursor-pointer shadow-sm"
+                  >
+                    <Bot className="h-3.5 w-3.5 mr-1.5" />
+                    Asistente IA
+                  </Button>
                   <Button
                     type="button"
                     size="sm"
@@ -1232,6 +1245,25 @@ export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEd
         cliente={null}
         mode="create"
         onSubmit={handleQuickCreateCliente}
+      />
+
+      <AiQuoteAssistantModal
+        open={aiModalOpen}
+        onClose={() => setAiModalOpen(false)}
+        hasExistingItems={items.length > 0}
+        onApplyItems={(draftItems: AiDraftQuoteItem[], mode) => {
+          const mapped: FormItem[] = draftItems.map((d) => ({
+            productoId: d.productoId,
+            tipo: d.tipo,
+            nombre: d.nombre,
+            descripcion: d.descripcion,
+            cantidad: d.cantidad,
+            precioUnit: d.precioUnit,
+          }));
+          setItems((prev) => (mode === 'replace' ? mapped : [...prev, ...mapped]));
+          setErrors((prev) => ({ ...prev, items: '' }));
+          toast.success(`${mapped.length} líneas agregadas por el Asistente IA`);
+        }}
       />
     </div>
   );

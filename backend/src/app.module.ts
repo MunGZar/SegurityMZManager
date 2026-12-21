@@ -17,6 +17,7 @@ import { DashboardModule } from './modules/dashboard/infrastructure/dashboard.mo
 import { EmpresaModule } from './modules/empresa/infrastructure/empresa.module';
 import { UploadsModule } from './modules/uploads/infrastructure/uploads.module';
 import { UsuariosModule } from './modules/usuarios/infrastructure/usuarios.module';
+import { AiAgentModule } from './modules/ai-agent/infrastructure/ai-agent.module';
 
 @Module({
   imports: [
@@ -42,6 +43,7 @@ import { UsuariosModule } from './modules/usuarios/infrastructure/usuarios.modul
     EmpresaModule,
     UploadsModule,
     UsuariosModule,
+    AiAgentModule,
   ],
   controllers: [AppController],
   providers: [

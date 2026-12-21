@@ -26,6 +26,7 @@ const dashboard_module_1 = require("./modules/dashboard/infrastructure/dashboard
 const empresa_module_1 = require("./modules/empresa/infrastructure/empresa.module");
 const uploads_module_1 = require("./modules/uploads/infrastructure/uploads.module");
 const usuarios_module_1 = require("./modules/usuarios/infrastructure/usuarios.module");
+const ai_agent_module_1 = require("./modules/ai-agent/infrastructure/ai-agent.module");
 let AppModule = class AppModule {
 };
 exports.AppModule = AppModule;
@@ -54,6 +55,7 @@ exports.AppModule = AppModule = __decorate([
             empresa_module_1.EmpresaModule,
             uploads_module_1.UploadsModule,
             usuarios_module_1.UsuariosModule,
+            ai_agent_module_1.AiAgentModule,
         ],
         controllers: [app_controller_1.AppController],
         providers: [
