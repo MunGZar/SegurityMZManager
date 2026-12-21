@@ -14,6 +14,7 @@ import {
   PAGE_MARGIN_MM,
 } from '../components/CotizacionDetailsModal';
 import { CotizacionEstadoBadge, PageHeader, TableLoadingState } from '@/components/shared';
+import { CotizacionAbonosPanel } from '../components/CotizacionAbonosPanel';
 import { Button } from '@/components/ui/button';
 import { formatCurrency, getErrorMessage } from '@/lib/utils';
 import { useIsMounted } from '@/hooks/useIsMounted';
@@ -141,6 +142,16 @@ export default function CotizacionDetallePage() {
     }
   };
 
+  const loadCotizacion = async () => {
+    if (!params?.id) return;
+    try {
+      const data = await cotizacionesService.getById(params.id);
+      setCotizacion(data);
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'No se pudo recargar la cotización'));
+    }
+  };
+
   const hasActiveWorkOrder = Boolean(cotizacion.ordenTrabajo && !cotizacion.ordenTrabajo.deletedAt);
 
   return (
@@ -250,6 +261,12 @@ export default function CotizacionDetallePage() {
           }
         />
       </div>
+
+      {/* Panel de Abonos y Anticipos */}
+      <CotizacionAbonosPanel
+        cotizacion={cotizacion}
+        onUpdated={loadCotizacion}
+      />
 
       {/* Vista previa WYSIWYG hoja blanca centrada */}
       <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/50 p-4 sm:p-8 print:hidden">

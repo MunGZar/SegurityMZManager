@@ -1,5 +1,6 @@
 import {
   Cotizacion,
+  CotizacionAbono,
   CotizacionDetalle,
   Cliente,
   Producto,
@@ -20,6 +21,7 @@ export type CotizacionConDetalles = Cotizacion & {
   detalles: (CotizacionDetalle & {
     producto?: Producto | null;
   })[];
+  abonos?: CotizacionAbono[];
 };
 
 export interface PaginatedCotizaciones {
