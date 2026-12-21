@@ -6,10 +6,10 @@ export declare class UpdateMarcaUseCase {
     execute(id: string, dto: UpdateMarcaDto): Promise<{
         id: string;
         nombre: string;
+        activo: boolean;
+        deletedAt: Date | null;
         createdAt: Date;
         updatedAt: Date;
         descripcion: string | null;
-        activo: boolean;
-        deletedAt: Date | null;
     }>;
 }

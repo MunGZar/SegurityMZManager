@@ -16,6 +16,7 @@ import { OrdenesTrabajoModule } from './modules/ordenes-trabajo/infrastructure/o
 import { DashboardModule } from './modules/dashboard/infrastructure/dashboard.module';
 import { EmpresaModule } from './modules/empresa/infrastructure/empresa.module';
 import { UploadsModule } from './modules/uploads/infrastructure/uploads.module';
+import { UsuariosModule } from './modules/usuarios/infrastructure/usuarios.module';
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { UploadsModule } from './modules/uploads/infrastructure/uploads.module';
     DashboardModule,
     EmpresaModule,
     UploadsModule,
+    UsuariosModule,
   ],
   controllers: [AppController],
   providers: [

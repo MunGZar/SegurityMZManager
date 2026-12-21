@@ -19,6 +19,10 @@ function extractRefreshToken(req) {
     if (cookies && typeof cookies.refreshToken === 'string') {
         return cookies.refreshToken;
     }
+    const headerToken = req?.headers?.['x-refresh-token'];
+    if (typeof headerToken === 'string' && headerToken.trim()) {
+        return headerToken.trim();
+    }
     if (req?.headers?.cookie) {
         const rawCookies = req.headers.cookie.split(';');
         const refreshCookie = rawCookies.find((c) => c.trim().startsWith('refreshToken='));

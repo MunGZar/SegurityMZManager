@@ -14,6 +14,7 @@ export declare class LoginUseCase {
             id: string;
             email: string;
             nombre: string;
+            rol: import("@prisma/client").$Enums.UsuarioRol;
         };
     }>;
 }

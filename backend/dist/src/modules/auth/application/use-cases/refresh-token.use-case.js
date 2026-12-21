@@ -51,6 +51,7 @@ const jwt_1 = require("@nestjs/jwt");
 const config_1 = require("@nestjs/config");
 const bcrypt = __importStar(require("bcrypt"));
 const auth_repository_interface_1 = require("../../domain/auth.repository.interface");
+const INACTIVITY_LIMIT_MS = 24 * 60 * 60 * 1000;
 let RefreshTokenUseCase = class RefreshTokenUseCase {
     authRepository;
     jwtService;
@@ -62,22 +63,32 @@ let RefreshTokenUseCase = class RefreshTokenUseCase {
     }
     async execute(userId, refreshToken) {
         const user = await this.authRepository.findById(userId);
-        if (!user || !user.refreshToken) {
+        if (!user || !user.refreshToken || !user.activo || user.deletedAt) {
             throw new common_1.UnauthorizedException('Acceso denegado');
+        }
+        if (Date.now() - new Date(user.lastActivityAt).getTime() >
+            INACTIVITY_LIMIT_MS) {
+            await this.authRepository.updateRefreshToken(user.id, null);
+            throw new common_1.UnauthorizedException('Sesión expirada por inactividad');
         }
         const isRefreshTokenValid = await bcrypt.compare(refreshToken, user.refreshToken);
         if (!isRefreshTokenValid) {
             await this.authRepository.updateRefreshToken(user.id, null);
             throw new common_1.UnauthorizedException('Acceso denegado');
         }
-        const payload = { sub: user.id, email: user.email, nombre: user.nombre };
+        const payload = {
+            sub: user.id,
+            email: user.email,
+            nombre: user.nombre,
+            rol: user.rol,
+        };
         const newAccessToken = this.jwtService.sign(payload, {
             secret: this.configService.getOrThrow('JWT_ACCESS_SECRET'),
-            expiresIn: '15m',
+            expiresIn: '24h',
         });
         const newRefreshToken = this.jwtService.sign({ sub: user.id }, {
             secret: this.configService.getOrThrow('JWT_REFRESH_SECRET'),
-            expiresIn: '7d',
+            expiresIn: '24h',
         });
         const saltRounds = 10;
         const hashedRefreshToken = await bcrypt.hash(newRefreshToken, saltRounds);
@@ -89,6 +100,7 @@ let RefreshTokenUseCase = class RefreshTokenUseCase {
                 id: user.id,
                 email: user.email,
                 nombre: user.nombre,
+                rol: user.rol,
             },
         };
     }

@@ -4,6 +4,8 @@ import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
 import { IAuthRepository } from '../../domain/auth.repository.interface';
 
+const INACTIVITY_LIMIT_MS = 24 * 60 * 60 * 1000;
+
 @Injectable()
 export class RefreshTokenUseCase {
   constructor(
@@ -15,8 +17,16 @@ export class RefreshTokenUseCase {
 
   async execute(userId: string, refreshToken: string) {
     const user = await this.authRepository.findById(userId);
-    if (!user || !user.refreshToken) {
+    if (!user || !user.refreshToken || !user.activo || user.deletedAt) {
       throw new UnauthorizedException('Acceso denegado');
+    }
+
+    if (
+      Date.now() - new Date(user.lastActivityAt).getTime() >
+      INACTIVITY_LIMIT_MS
+    ) {
+      await this.authRepository.updateRefreshToken(user.id, null);
+      throw new UnauthorizedException('Sesión expirada por inactividad');
     }
 
     const isRefreshTokenValid = await bcrypt.compare(
@@ -29,18 +39,23 @@ export class RefreshTokenUseCase {
       throw new UnauthorizedException('Acceso denegado');
     }
 
-    const payload = { sub: user.id, email: user.email, nombre: user.nombre };
+    const payload = {
+      sub: user.id,
+      email: user.email,
+      nombre: user.nombre,
+      rol: user.rol,
+    };
 
     const newAccessToken = this.jwtService.sign(payload, {
       secret: this.configService.getOrThrow<string>('JWT_ACCESS_SECRET'),
-      expiresIn: '15m',
+      expiresIn: '24h',
     });
 
     const newRefreshToken = this.jwtService.sign(
       { sub: user.id },
       {
         secret: this.configService.getOrThrow<string>('JWT_REFRESH_SECRET'),
-        expiresIn: '7d',
+        expiresIn: '24h',
       },
     );
 
@@ -55,6 +70,7 @@ export class RefreshTokenUseCase {
         id: user.id,
         email: user.email,
         nombre: user.nombre,
+        rol: user.rol,
       },
     };
   }

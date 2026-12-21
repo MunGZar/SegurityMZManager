@@ -5,10 +5,10 @@ export declare class DeleteMarcaUseCase {
     execute(id: string): Promise<{
         id: string;
         nombre: string;
+        activo: boolean;
+        deletedAt: Date | null;
         createdAt: Date;
         updatedAt: Date;
         descripcion: string | null;
-        activo: boolean;
-        deletedAt: Date | null;
     }>;
 }

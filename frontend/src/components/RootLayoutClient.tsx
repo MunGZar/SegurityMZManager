@@ -23,6 +23,7 @@ const ROUTE_LABELS: Record<string, string> = {
   nueva: 'Nueva Cotización',
   editar: 'Editar',
   'ordenes-trabajo': 'Órdenes de Trabajo',
+  usuarios: 'Usuarios',
   configuracion: 'Configuración',
 };
 

@@ -26,7 +26,12 @@ let JwtStrategy = class JwtStrategy extends (0, passport_1.PassportStrategy)(pas
         if (!payload || !payload.sub) {
             throw new common_1.UnauthorizedException('Token inválido o expirado');
         }
-        return { id: payload.sub, email: payload.email, nombre: payload.nombre };
+        return {
+            id: payload.sub,
+            email: payload.email,
+            nombre: payload.nombre,
+            rol: payload.rol || 'ADMIN',
+        };
     }
 };
 exports.JwtStrategy = JwtStrategy;

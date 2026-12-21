@@ -24,7 +24,7 @@ import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 import { JwtRefreshGuard } from '../guards/jwt-refresh.guard';
 import { Throttle } from '@nestjs/throttler';
 
-const REFRESH_COOKIE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
+const REFRESH_COOKIE_MAX_AGE = 24 * 60 * 60 * 1000;
 
 function getRefreshCookieOptions(): CookieOptions {
   const isProd = process.env.NODE_ENV === 'production';
@@ -67,6 +67,7 @@ export class AuthController {
 
     return {
       accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
       user: result.user,
     };
   }
@@ -99,6 +100,7 @@ export class AuthController {
 
     return {
       accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
       user: result.user,
     };
   }

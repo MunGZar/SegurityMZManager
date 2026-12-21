@@ -16,8 +16,10 @@ export class LoginUseCase {
 
   async execute(dto: LoginDto) {
     const user = await this.authRepository.findByEmail(dto.email);
-    if (!user) {
-      throw new UnauthorizedException('Credenciales incorrectas');
+    if (!user || !user.activo || user.deletedAt) {
+      throw new UnauthorizedException(
+        'Credenciales incorrectas o usuario inactivo',
+      );
     }
 
     const isPasswordValid = await bcrypt.compare(dto.password, user.password);
@@ -25,18 +27,23 @@ export class LoginUseCase {
       throw new UnauthorizedException('Credenciales incorrectas');
     }
 
-    const payload = { sub: user.id, email: user.email, nombre: user.nombre };
+    const payload = {
+      sub: user.id,
+      email: user.email,
+      nombre: user.nombre,
+      rol: user.rol,
+    };
 
     const accessToken = this.jwtService.sign(payload, {
-      secret: this.configService.get<string>('JWT_ACCESS_SECRET'),
-      expiresIn: '15m',
+      secret: this.configService.getOrThrow<string>('JWT_ACCESS_SECRET'),
+      expiresIn: '24h',
     });
 
     const refreshToken = this.jwtService.sign(
       { sub: user.id },
       {
-        secret: this.configService.get<string>('JWT_REFRESH_SECRET'),
-        expiresIn: '7d',
+        secret: this.configService.getOrThrow<string>('JWT_REFRESH_SECRET'),
+        expiresIn: '24h',
       },
     );
 
@@ -52,6 +59,7 @@ export class LoginUseCase {
         id: user.id,
         email: user.email,
         nombre: user.nombre,
+        rol: user.rol,
       },
     };
   }
