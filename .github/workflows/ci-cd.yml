@@ -87,46 +87,6 @@ jobs:
           NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api' }}
         run: npm run build
 
-  graphify:
-    name: Graphify (Knowledge Graph Sync)
-    runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/desarrollo'
-
-    permissions:
-      contents: write
-
-    steps:
-      - name: Checkout del repositorio
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ github.ref_name }}
-          fetch-depth: 0
-
-      - name: Instalar uv
-        uses: astral-sh/setup-uv@v6
-
-      - name: Instalar Graphify
-        run: uv tool install graphifyy==0.9.134
-
-      - name: Actualizar grafo arquitectónico
-        run: graphify update .
-
-      - name: Publicar grafo actualizado
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          git add graphify-out/graph.json graphify-out/manifest.json
-
-          if git diff --cached --quiet; then
-            echo "El grafo ya está actualizado."
-            exit 0
-          fi
-
-          git commit -m "chore(graphify): actualizar grafo arquitectónico"
-
-          git push origin HEAD:${GITHUB_REF_NAME}
-
   delivery-status:
     name: Delivery Ready Check
     needs: [backend, frontend]
