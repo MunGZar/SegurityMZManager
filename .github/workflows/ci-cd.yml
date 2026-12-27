@@ -90,7 +90,7 @@ jobs:
   graphify:
     name: Graphify (Knowledge Graph Sync)
     runs-on: ubuntu-latest
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/desarrollo'
 
     permissions:
       contents: write
