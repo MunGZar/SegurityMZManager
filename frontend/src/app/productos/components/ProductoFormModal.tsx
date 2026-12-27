@@ -211,8 +211,8 @@ export function ProductoFormModal({
     >
       <DialogContent className="sm:max-w-2xl border-zinc-800 bg-zinc-900 text-zinc-100 max-h-[88dvh] sm:max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="text-white text-base sm:text-lg flex items-center gap-2">
-            <Package className="h-5 w-5 text-blue-400" />
+          <DialogTitle className="text-white text-base sm:text-lg flex items-center gap-2 pr-9">
+            <Package className="h-5 w-5 text-blue-400 shrink-0" />
             {isEditing
               ? 'Editar Producto'
               : duplicateFrom
@@ -503,7 +503,7 @@ export function ProductoFormModal({
               type="button"
               variant="ghost"
               onClick={() => onOpenChange(false)}
-              className="border border-zinc-800 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 cursor-pointer"
+              className="w-full sm:w-auto border border-zinc-800 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 cursor-pointer"
             >
               Cancelar
             </Button>
@@ -513,7 +513,7 @@ export function ProductoFormModal({
                 variant="outline"
                 disabled={loading}
                 onClick={handleSubmit((vals) => submitWithMode(vals, true))}
-                className="border-blue-500/30 bg-blue-500/10 text-blue-300 hover:bg-blue-500/20 cursor-pointer gap-1.5"
+                className="w-full sm:w-auto border-blue-500/30 bg-blue-500/10 text-blue-300 hover:bg-blue-500/20 cursor-pointer gap-1.5"
               >
                 <PlusCircle className="h-4 w-4" />
                 Guardar y otro
@@ -522,7 +522,7 @@ export function ProductoFormModal({
             <Button
               type="submit"
               disabled={loading}
-              className="bg-blue-600 hover:bg-blue-500 text-white font-medium shadow-lg shadow-blue-600/20 cursor-pointer disabled:opacity-50"
+              className="w-full sm:w-auto bg-blue-600 hover:bg-blue-500 text-white font-medium shadow-lg shadow-blue-600/20 cursor-pointer disabled:opacity-50"
             >
               {loading ? 'Guardando...' : isEditing ? 'Guardar Cambios' : 'Crear Producto'}
             </Button>

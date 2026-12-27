@@ -67,7 +67,7 @@ export function SearchableSelect({
   }, [open]);
 
   useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
+    const handleClickOutside = (e: PointerEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         closeDropdown();
       }
@@ -78,11 +78,11 @@ export function SearchableSelect({
       }
     };
     if (open) {
-      document.addEventListener('mousedown', handleClickOutside);
+      document.addEventListener('pointerdown', handleClickOutside);
       document.addEventListener('keydown', handleKeyDown);
     }
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('pointerdown', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [open, closeDropdown]);
@@ -136,7 +136,7 @@ export function SearchableSelect({
             />
           </div>
 
-          <div className="max-h-60 overflow-y-auto p-1 custom-scrollbar">
+          <div className="max-h-48 sm:max-h-60 overflow-y-auto p-1 custom-scrollbar">
             {filteredOptions.length === 0 ? (
               <div className="py-6 text-center text-xs text-zinc-500">
                 {emptyMessage}

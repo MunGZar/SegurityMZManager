@@ -34,9 +34,9 @@ export function ProductoDetailsModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[650px] border-zinc-800 bg-zinc-900 text-zinc-100 max-h-[85vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-[650px] border-zinc-800 bg-zinc-900 text-zinc-100 max-h-[88dvh] sm:max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="text-white text-lg flex items-center justify-between gap-2 border-b border-zinc-800 pb-3">
+          <DialogTitle className="text-white text-lg flex items-center justify-between gap-2 border-b border-zinc-800 pb-3 pr-9">
             <div className="flex items-center gap-2.5">
               <Package className="h-5 w-5 text-indigo-500" />
               <span>Ficha de Producto</span>

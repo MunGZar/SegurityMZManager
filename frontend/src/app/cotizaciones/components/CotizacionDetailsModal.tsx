@@ -764,13 +764,13 @@ export function CotizacionDetailsModal({
       `}</style>
 
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-[900px] border-zinc-800 bg-zinc-950 text-zinc-100 max-h-[92vh] overflow-y-auto p-0 print:hidden">
-          <DialogHeader className="p-3.5 bg-zinc-900 border-b border-zinc-800 flex flex-row flex-wrap items-center justify-between gap-2">
-            <DialogTitle className="text-white text-sm flex items-center gap-2">
-              <FileText className="h-4 w-4 text-blue-400" />
-              <span>Vista Previa · #{cotizacion.folio}</span>
+        <DialogContent className="sm:max-w-[900px] border-zinc-800 bg-zinc-950 text-zinc-100 max-h-[90dvh] sm:max-h-[92vh] overflow-y-auto p-0 pt-2 sm:pt-0 pb-[env(safe-area-inset-bottom)] sm:pb-0 print:hidden">
+          <DialogHeader className="p-3.5 bg-zinc-900 border-b border-zinc-800 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5">
+            <DialogTitle className="text-white text-sm flex items-center gap-2 pr-10 sm:pr-0">
+              <FileText className="h-4 w-4 text-blue-400 shrink-0" />
+              <span className="truncate">Vista Previa · #{cotizacion.folio}</span>
             </DialogTitle>
-            <div className="flex flex-wrap items-center gap-2 pr-6">
+            <div className="flex flex-wrap items-center gap-2 sm:pr-8">
               <a
                 href={buildWhatsAppQuoteUrl(cotizacion, empresa)}
                 target="_blank"
@@ -822,7 +822,7 @@ export function CotizacionDetailsModal({
             </div>
           </DialogHeader>
 
-          <div className="p-3 sm:p-6 bg-zinc-950 overflow-x-auto">
+          <div className="min-w-0 w-full p-3 sm:p-6 bg-zinc-950 overflow-x-auto">
             <InvoiceDocument {...invoiceProps} />
           </div>
         </DialogContent>

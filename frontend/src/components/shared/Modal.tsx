@@ -30,11 +30,11 @@ export function Modal({ isOpen, onClose, title, children, maxWidth = 'max-w-md' 
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className={`${responsiveMaxWidth} border-zinc-800/90 bg-zinc-900 text-zinc-100 max-h-[88dvh] sm:max-h-[90vh] overflow-y-auto shadow-2xl`}>
         <DialogHeader>
-          <DialogTitle className="text-zinc-100 text-base font-semibold flex items-center gap-2 border-b border-zinc-800/80 pb-3">
+          <DialogTitle className="text-zinc-100 text-base font-semibold flex items-center gap-2 border-b border-zinc-800/80 pb-3 pr-9">
             {title}
           </DialogTitle>
         </DialogHeader>
-        <div className="py-1">
+        <div className="py-1 min-w-0">
           {children}
         </div>
       </DialogContent>
