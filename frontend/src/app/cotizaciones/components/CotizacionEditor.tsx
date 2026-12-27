@@ -11,7 +11,8 @@ import {
   Bot,
   ChevronDown,
   ChevronUp,
-  ExternalLink,
+  Edit2,
+  Eye,
   FileText,
   GripVertical,
   Minus,
@@ -27,6 +28,9 @@ import {
 } from 'lucide-react';
 import { Cliente, CreateClienteInput, clientesService } from '@/services/clientes.service';
 import { Producto, productosService } from '@/services/productos.service';
+import { Marca, marcasService } from '@/services/marcas.service';
+import { Categoria, categoriasService } from '@/services/categorias.service';
+import { Proveedor, proveedoresService } from '@/services/proveedores.service';
 import {
   Cotizacion,
   CotizacionDetalleTipo,
@@ -41,6 +45,9 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Modal, PageHeader, SearchableSelect } from '@/components/shared';
 import { ClienteFormModal } from '@/app/clientes/components/ClienteFormModal';
+import { ProductoFormModal } from '@/app/productos/components/ProductoFormModal';
+import { ProductoDetailsModal } from '@/app/productos/components/ProductoDetailsModal';
+import { ProductoFormValues } from '@/app/productos/schemas';
 import { AiQuoteAssistantModal } from './AiQuoteAssistantModal';
 import { AiDraftQuoteItem } from '@/services/ai-agent.service';
 
@@ -137,6 +144,16 @@ export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEd
   const [catalogModalOpen, setCatalogModalOpen] = useState(false);
   const [conditionsOpen, setConditionsOpen] = useState(false);
   const [aiModalOpen, setAiModalOpen] = useState(false);
+
+  // Gestión in-situ de productos sin salir de la cotización
+  const [marcas, setMarcas] = useState<Marca[]>([]);
+  const [categorias, setCategorias] = useState<Categoria[]>([]);
+  const [proveedores, setProveedores] = useState<Proveedor[]>([]);
+  const [productDepsLoaded, setProductDepsLoaded] = useState(false);
+  const [productFormOpen, setProductFormOpen] = useState(false);
+  const [editingProducto, setEditingProducto] = useState<Producto | null>(null);
+  const [viewingProducto, setViewingProducto] = useState<Producto | null>(null);
+  const [productDetailsOpen, setProductDetailsOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -249,6 +266,54 @@ export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEd
       toast.error(getErrorMessage(err, 'No se pudo actualizar el catálogo'));
     } finally {
       setRefreshingCatalog(false);
+    }
+  };
+
+  const ensureProductDeps = async () => {
+    if (productDepsLoaded) return;
+    try {
+      const [mRes, cRes, pRes] = await Promise.all([
+        marcasService.getAll({ limit: 100 }),
+        categoriasService.getAll({ limit: 100 }),
+        proveedoresService.getAll({ limit: 100 }),
+      ]);
+      setMarcas(mRes.data);
+      setCategorias(cRes.data);
+      setProveedores(pRes.data);
+      setProductDepsLoaded(true);
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'No se pudieron cargar marcas y categorías'));
+    }
+  };
+
+  const openCreateProductoModal = async () => {
+    setEditingProducto(null);
+    setProductFormOpen(true);
+    await ensureProductDeps();
+  };
+
+  const openEditProductoModal = async (prod: Producto) => {
+    setEditingProducto(prod);
+    setProductFormOpen(true);
+    await ensureProductDeps();
+  };
+
+  const handleInPlaceProductSubmit = async (values: ProductoFormValues): Promise<boolean> => {
+    try {
+      if (editingProducto) {
+        const updated = await productosService.update(editingProducto.id, values);
+        setProductos((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+        toast.success(`Producto "${updated.nombre}" actualizado`);
+      } else {
+        const created = await productosService.create(values);
+        setProductos((prev) => [created, ...prev]);
+        handleAddProducto(created);
+        toast.success(`Producto "${created.nombre}" creado y agregado a la cotización`);
+      }
+      return true;
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'No se pudo guardar el producto'));
+      return false;
     }
   };
 
@@ -501,17 +566,15 @@ export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEd
         description="Selecciona un cliente, agrega equipos del catálogo o servicios de instalación y define condiciones comerciales."
         actions={
           <div className="flex items-center gap-2">
-            <a
-              href="/productos"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-blue-500/30 bg-blue-500/10 px-3 text-xs font-medium text-blue-300 hover:bg-blue-500/20 hover:text-blue-200 transition-colors"
-              title="Abrir catálogo de productos en una nueva pestaña sin cerrar la cotización"
+            <button
+              type="button"
+              onClick={openCreateProductoModal}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-blue-500/30 bg-blue-500/10 px-3 text-xs font-medium text-blue-300 hover:bg-blue-500/20 hover:text-blue-200 transition-colors cursor-pointer"
+              title="Crear un producto nuevo sin salir de esta cotización"
             >
-              <Package className="h-3.5 w-3.5" />
-              Productos
-              <ExternalLink className="h-3 w-3 opacity-80" />
-            </a>
+              <Plus className="h-3.5 w-3.5" />
+              Nuevo Producto
+            </button>
             <Link
               href={isEditing && initialData ? `/cotizaciones/${initialData.id}` : '/cotizaciones'}
               className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900/70 px-3 text-xs font-medium text-zinc-300 hover:bg-zinc-800 hover:text-white transition-colors"
@@ -1061,16 +1124,15 @@ export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEd
                   >
                     <RefreshCw className={`h-3 w-3 ${refreshingCatalog ? 'animate-spin' : ''}`} />
                   </button>
-                  <a
-                    href="/productos"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title="Abrir Productos en nueva pestaña"
-                    className="inline-flex h-6 items-center gap-1 rounded-md border border-blue-500/30 bg-blue-500/10 px-2 text-[10px] font-medium text-blue-300 hover:bg-blue-500/20"
+                  <button
+                    type="button"
+                    onClick={openCreateProductoModal}
+                    title="Crear producto nuevo sin salir de la cotización"
+                    className="inline-flex h-6 items-center gap-1 rounded-md border border-blue-500/30 bg-blue-500/10 px-2 text-[10px] font-medium text-blue-300 hover:bg-blue-500/20 cursor-pointer"
                   >
-                    Ir
-                    <ExternalLink className="h-2.5 w-2.5" />
-                  </a>
+                    <Plus className="h-2.5 w-2.5" />
+                    Nuevo
+                  </button>
                 </div>
               </div>
 
@@ -1135,13 +1197,15 @@ export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEd
                   {visibleProductos.map((prod) => {
                     const qtyInQuote = productQtyMap.get(prod.id) || 0;
                     return (
-                      <button
+                      <div
                         key={prod.id}
-                        type="button"
-                        onClick={() => handleAddProducto(prod)}
-                        className="flex w-full items-center justify-between gap-2.5 px-4 py-2.5 text-left hover:bg-zinc-800/50 transition-colors cursor-pointer group"
+                        className="flex w-full items-center justify-between gap-2 px-4 py-2.5 hover:bg-zinc-800/50 transition-colors group"
                       >
-                        <div className="min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => handleAddProducto(prod)}
+                          className="min-w-0 flex-1 text-left cursor-pointer"
+                        >
                           <div className="flex items-center gap-1.5">
                             <span className="font-mono text-[10px] text-blue-400">
                               {prod.codigoInterno}
@@ -1158,16 +1222,40 @@ export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEd
                           <p className="truncate text-xs font-medium text-zinc-200 group-hover:text-white">
                             {prod.nombre}
                           </p>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="font-mono text-xs font-semibold text-emerald-400 tabular-nums">
+                        </button>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <span className="font-mono text-xs font-semibold text-emerald-400 tabular-nums mr-1">
                             {formatCurrency(prod.precioVenta)}
                           </span>
-                          <span className="flex h-6 w-6 items-center justify-center rounded-md border border-zinc-700 bg-zinc-900 text-zinc-400 group-hover:border-blue-500/40 group-hover:bg-blue-600/20 group-hover:text-blue-300">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setViewingProducto(prod);
+                              setProductDetailsOpen(true);
+                            }}
+                            title="Ver ficha técnica"
+                            className="flex h-6 w-6 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200 cursor-pointer"
+                          >
+                            <Eye className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openEditProductoModal(prod)}
+                            title="Editar producto"
+                            className="flex h-6 w-6 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-800 hover:text-blue-300 cursor-pointer"
+                          >
+                            <Edit2 className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleAddProducto(prod)}
+                            title="Agregar a la cotización"
+                            className="flex h-6 w-6 items-center justify-center rounded-md border border-zinc-700 bg-zinc-900 text-zinc-400 group-hover:border-blue-500/40 group-hover:bg-blue-600/20 group-hover:text-blue-300 cursor-pointer"
+                          >
                             <Plus className="h-3.5 w-3.5" />
-                          </span>
+                          </button>
                         </div>
-                      </button>
+                      </div>
                     );
                   })}
                   {filteredProductos.length > catalogVisibleLimit && (
@@ -1340,15 +1428,14 @@ export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEd
                 <RefreshCw className={`h-3 w-3 ${refreshingCatalog ? 'animate-spin' : ''}`} />
                 Actualizar
               </button>
-              <a
-                href="/productos"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex h-7 items-center gap-1 rounded-lg border border-blue-500/30 bg-blue-500/10 px-2.5 text-[11px] font-medium text-blue-300 hover:bg-blue-500/20"
+              <button
+                type="button"
+                onClick={openCreateProductoModal}
+                className="inline-flex h-7 items-center gap-1 rounded-lg border border-blue-500/30 bg-blue-500/10 px-2.5 text-[11px] font-medium text-blue-300 hover:bg-blue-500/20 cursor-pointer"
               >
-                Ir a Productos
-                <ExternalLink className="h-3 w-3" />
-              </a>
+                <Plus className="h-3 w-3" />
+                Nuevo Producto
+              </button>
             </div>
           </div>
 
@@ -1493,6 +1580,22 @@ export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEd
           setErrors((prev) => ({ ...prev, items: '' }));
           toast.success(`${mapped.length} líneas agregadas por el Asistente IA`);
         }}
+      />
+
+      <ProductoFormModal
+        open={productFormOpen}
+        onOpenChange={setProductFormOpen}
+        onSubmit={handleInPlaceProductSubmit}
+        initialData={editingProducto}
+        marcas={marcas}
+        categorias={categorias}
+        proveedores={proveedores}
+      />
+
+      <ProductoDetailsModal
+        open={productDetailsOpen}
+        onOpenChange={setProductDetailsOpen}
+        producto={viewingProducto}
       />
     </div>
   );
