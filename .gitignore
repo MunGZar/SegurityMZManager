@@ -1,0 +1,29 @@
+# Dependencias
+node_modules/
+.pnpm-store/
+
+# Next.js
+.next/
+out/
+
+# NestJS
+dist/
+coverage/
+
+# Variables de entorno
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+
+# Graphify: conservar solamente el grafo compartido
+graphify-out/*
+!graphify-out/graph.json
+!graphify-out/manifest.json
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
