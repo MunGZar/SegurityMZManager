@@ -11,11 +11,13 @@ import {
   Bot,
   ChevronDown,
   ChevronUp,
+  ExternalLink,
   FileText,
   GripVertical,
   Minus,
   Package,
   Plus,
+  RefreshCw,
   Save,
   Search,
   Sparkles,
@@ -124,6 +126,10 @@ export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEd
   );
 
   const [catalogSearch, setCatalogSearch] = useState('');
+  const [catalogBrand, setCatalogBrand] = useState('');
+  const [catalogCategory, setCatalogCategory] = useState('');
+  const [catalogVisibleLimit, setCatalogVisibleLimit] = useState(80);
+  const [refreshingCatalog, setRefreshingCatalog] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
@@ -205,14 +211,78 @@ export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEd
     [clientes]
   );
 
+  const loadAllActiveProductos = async () => {
+    const prodRes = await productosService.getAll({
+      limit: 500,
+      activo: true,
+      sortBy: 'nombre',
+      sortOrder: 'asc',
+    });
+    let allProductos = [...prodRes.data];
+    if (prodRes.total > allProductos.length) {
+      const totalProdPages = Math.ceil(prodRes.total / 500);
+      const extraProds = await Promise.all(
+        Array.from({ length: totalProdPages - 1 }, (_, i) =>
+          productosService.getAll({
+            page: i + 2,
+            limit: 500,
+            activo: true,
+            sortBy: 'nombre',
+            sortOrder: 'asc',
+          })
+        )
+      );
+      for (const res of extraProds) {
+        allProductos = allProductos.concat(res.data);
+      }
+    }
+    return allProductos;
+  };
+
+  const handleRefreshCatalog = async () => {
+    setRefreshingCatalog(true);
+    try {
+      const allProductos = await loadAllActiveProductos();
+      setProductos(allProductos);
+      toast.success(`Catálogo actualizado (${allProductos.length} productos)`);
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'No se pudo actualizar el catálogo'));
+    } finally {
+      setRefreshingCatalog(false);
+    }
+  };
+
+  const availableBrands = useMemo(() => {
+    const set = new Set<string>();
+    for (const p of productos) {
+      if (p.marca?.nombre) set.add(p.marca.nombre);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [productos]);
+
+  const availableCategories = useMemo(() => {
+    const set = new Set<string>();
+    for (const p of productos) {
+      if (p.categoria?.nombre) set.add(p.categoria.nombre);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [productos]);
+
   const filteredProductos = useMemo(() => {
     const tokens = catalogSearch.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    if (tokens.length === 0) return productos;
     return productos.filter((p) => {
+      if (catalogBrand && p.marca?.nombre !== catalogBrand) return false;
+      if (catalogCategory && p.categoria?.nombre !== catalogCategory) return false;
+      if (tokens.length === 0) return true;
       const target = `${p.nombre} ${p.codigoInterno} ${p.modelo || ''} ${p.marca?.nombre || ''} ${p.categoria?.nombre || ''} ${p.descripcion || ''}`.toLowerCase();
       return tokens.every((t) => target.includes(t));
     });
-  }, [productos, catalogSearch]);
+  }, [productos, catalogSearch, catalogBrand, catalogCategory]);
+
+  const visibleProductos = useMemo(
+    () => filteredProductos.slice(0, catalogVisibleLimit),
+    [filteredProductos, catalogVisibleLimit]
+  );
 
   const { totalProductos, totalServicios, subtotal, impuesto, total } = useMemo(() => {
     let prodSum = 0;
@@ -430,13 +500,26 @@ export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEd
         title={isEditing ? `Editar Cotización #${initialData?.folio}` : 'Nueva Cotización'}
         description="Selecciona un cliente, agrega equipos del catálogo o servicios de instalación y define condiciones comerciales."
         actions={
-          <Link
-            href={isEditing && initialData ? `/cotizaciones/${initialData.id}` : '/cotizaciones'}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900/70 px-3 text-xs font-medium text-zinc-300 hover:bg-zinc-800 hover:text-white transition-colors"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Volver
-          </Link>
+          <div className="flex items-center gap-2">
+            <a
+              href="/productos"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-blue-500/30 bg-blue-500/10 px-3 text-xs font-medium text-blue-300 hover:bg-blue-500/20 hover:text-blue-200 transition-colors"
+              title="Abrir catálogo de productos en una nueva pestaña sin cerrar la cotización"
+            >
+              <Package className="h-3.5 w-3.5" />
+              Productos
+              <ExternalLink className="h-3 w-3 opacity-80" />
+            </a>
+            <Link
+              href={isEditing && initialData ? `/cotizaciones/${initialData.id}` : '/cotizaciones'}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900/70 px-3 text-xs font-medium text-zinc-300 hover:bg-zinc-800 hover:text-white transition-colors"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Volver
+            </Link>
+          </div>
         }
       />
 
@@ -960,72 +1043,143 @@ export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEd
           {/* Quick Catalog Picker (Desktop) */}
           <section className="hidden lg:block rounded-xl border border-zinc-800/80 bg-zinc-900/50 overflow-hidden">
             <div className="border-b border-zinc-800/80 px-4 py-3 space-y-2.5">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-300 flex items-center gap-1.5">
                   <Package className="h-3.5 w-3.5 text-blue-400" />
                   Catálogo Rápido
                 </h2>
-                <span className="text-[11px] text-zinc-500 tabular-nums">
-                  {filteredProductos.length} productos
-                </span>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] text-zinc-500 tabular-nums">
+                    {filteredProductos.length}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleRefreshCatalog}
+                    disabled={refreshingCatalog}
+                    title="Recargar catálogo de productos"
+                    className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-100 hover:border-zinc-700 cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw className={`h-3 w-3 ${refreshingCatalog ? 'animate-spin' : ''}`} />
+                  </button>
+                  <a
+                    href="/productos"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Abrir Productos en nueva pestaña"
+                    className="inline-flex h-6 items-center gap-1 rounded-md border border-blue-500/30 bg-blue-500/10 px-2 text-[10px] font-medium text-blue-300 hover:bg-blue-500/20"
+                  >
+                    Ir
+                    <ExternalLink className="h-2.5 w-2.5" />
+                  </a>
+                </div>
               </div>
+
               <div className="relative">
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
                 <Input
                   value={catalogSearch}
-                  onChange={(e) => setCatalogSearch(e.target.value)}
+                  onChange={(e) => {
+                    setCatalogSearch(e.target.value);
+                    setCatalogVisibleLimit(80);
+                  }}
                   placeholder="Buscar cámara, DVR, SKU, marca..."
                   className="h-8 pl-8 bg-zinc-950/80 border-zinc-800 text-xs text-zinc-100 placeholder:text-zinc-500"
                 />
               </div>
+
+              <div className="grid grid-cols-2 gap-1.5">
+                <select
+                  value={catalogBrand}
+                  onChange={(e) => {
+                    setCatalogBrand(e.target.value);
+                    setCatalogVisibleLimit(80);
+                  }}
+                  aria-label="Filtrar por marca"
+                  className="h-8 w-full rounded-lg border border-zinc-800 bg-zinc-950/80 px-2 text-[11px] text-zinc-200 focus:border-blue-500 focus:outline-none"
+                >
+                  <option value="">Todas las marcas</option>
+                  {availableBrands.map((b) => (
+                    <option key={b} value={b}>
+                      {b}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={catalogCategory}
+                  onChange={(e) => {
+                    setCatalogCategory(e.target.value);
+                    setCatalogVisibleLimit(80);
+                  }}
+                  aria-label="Filtrar por categoría"
+                  className="h-8 w-full rounded-lg border border-zinc-800 bg-zinc-950/80 px-2 text-[11px] text-zinc-200 focus:border-blue-500 focus:outline-none"
+                >
+                  <option value="">Todas las categorías</option>
+                  {availableCategories.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
-            <div className="max-h-72 overflow-y-auto divide-y divide-zinc-800/60 custom-scrollbar">
+            <div className="max-h-80 overflow-y-auto divide-y divide-zinc-800/60 custom-scrollbar">
               {catalogLoading ? (
                 <div className="p-6 text-center text-xs text-zinc-500">Cargando catálogo...</div>
               ) : filteredProductos.length === 0 ? (
                 <div className="p-6 text-center text-xs text-zinc-500">
-                  Sin productos para &quot;{catalogSearch}&quot;.
+                  Sin productos para los filtros actuales.
                 </div>
               ) : (
-                filteredProductos.slice(0, 40).map((prod) => {
-                  const qtyInQuote = productQtyMap.get(prod.id) || 0;
-                  return (
-                    <button
-                      key={prod.id}
-                      type="button"
-                      onClick={() => handleAddProducto(prod)}
-                      className="flex w-full items-center justify-between gap-2.5 px-4 py-2.5 text-left hover:bg-zinc-800/50 transition-colors cursor-pointer group"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-mono text-[10px] text-blue-400">
-                            {prod.codigoInterno}
-                          </span>
-                          {prod.marca?.nombre && (
-                            <span className="text-[10px] text-zinc-500">· {prod.marca.nombre}</span>
-                          )}
-                          {qtyInQuote > 0 && (
-                            <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-emerald-300">
-                              x{qtyInQuote}
+                <>
+                  {visibleProductos.map((prod) => {
+                    const qtyInQuote = productQtyMap.get(prod.id) || 0;
+                    return (
+                      <button
+                        key={prod.id}
+                        type="button"
+                        onClick={() => handleAddProducto(prod)}
+                        className="flex w-full items-center justify-between gap-2.5 px-4 py-2.5 text-left hover:bg-zinc-800/50 transition-colors cursor-pointer group"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono text-[10px] text-blue-400">
+                              {prod.codigoInterno}
                             </span>
-                          )}
+                            {prod.marca?.nombre && (
+                              <span className="text-[10px] text-zinc-500">· {prod.marca.nombre}</span>
+                            )}
+                            {qtyInQuote > 0 && (
+                              <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-emerald-300">
+                                x{qtyInQuote}
+                              </span>
+                            )}
+                          </div>
+                          <p className="truncate text-xs font-medium text-zinc-200 group-hover:text-white">
+                            {prod.nombre}
+                          </p>
                         </div>
-                        <p className="truncate text-xs font-medium text-zinc-200 group-hover:text-white">
-                          {prod.nombre}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className="font-mono text-xs font-semibold text-emerald-400 tabular-nums">
-                          {formatCurrency(prod.precioVenta)}
-                        </span>
-                        <span className="flex h-6 w-6 items-center justify-center rounded-md border border-zinc-700 bg-zinc-900 text-zinc-400 group-hover:border-blue-500/40 group-hover:bg-blue-600/20 group-hover:text-blue-300">
-                          <Plus className="h-3.5 w-3.5" />
-                        </span>
-                      </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="font-mono text-xs font-semibold text-emerald-400 tabular-nums">
+                            {formatCurrency(prod.precioVenta)}
+                          </span>
+                          <span className="flex h-6 w-6 items-center justify-center rounded-md border border-zinc-700 bg-zinc-900 text-zinc-400 group-hover:border-blue-500/40 group-hover:bg-blue-600/20 group-hover:text-blue-300">
+                            <Plus className="h-3.5 w-3.5" />
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                  {filteredProductos.length > catalogVisibleLimit && (
+                    <button
+                      type="button"
+                      onClick={() => setCatalogVisibleLimit((prev) => prev + 80)}
+                      className="w-full py-2.5 text-center text-[11px] font-medium text-blue-400 hover:bg-zinc-800/40 cursor-pointer"
+                    >
+                      Mostrar más ({filteredProductos.length - catalogVisibleLimit} restantes)
                     </button>
-                  );
-                })
+                  )}
+                </>
               )}
             </div>
           </section>
@@ -1172,60 +1326,135 @@ export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEd
         maxWidth="max-w-lg"
       >
         <div className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] text-zinc-400 tabular-nums">
+              {filteredProductos.length} productos disponibles
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleRefreshCatalog}
+                disabled={refreshingCatalog}
+                className="inline-flex h-7 items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 text-[11px] text-zinc-300 hover:bg-zinc-800 cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`h-3 w-3 ${refreshingCatalog ? 'animate-spin' : ''}`} />
+                Actualizar
+              </button>
+              <a
+                href="/productos"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-7 items-center gap-1 rounded-lg border border-blue-500/30 bg-blue-500/10 px-2.5 text-[11px] font-medium text-blue-300 hover:bg-blue-500/20"
+              >
+                Ir a Productos
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
+          </div>
+
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
             <Input
               value={catalogSearch}
-              onChange={(e) => setCatalogSearch(e.target.value)}
+              onChange={(e) => {
+                setCatalogSearch(e.target.value);
+                setCatalogVisibleLimit(80);
+              }}
               placeholder="Buscar cámara, DVR, SKU, marca..."
               className="h-10 pl-9 bg-zinc-950/90 border-zinc-800 text-sm text-zinc-100 placeholder:text-zinc-500"
             />
           </div>
 
-          <div className="max-h-[52dvh] overflow-y-auto divide-y divide-zinc-800/70 rounded-xl border border-zinc-800/80 bg-zinc-950/50">
+          <div className="grid grid-cols-2 gap-2">
+            <select
+              value={catalogBrand}
+              onChange={(e) => {
+                setCatalogBrand(e.target.value);
+                setCatalogVisibleLimit(80);
+              }}
+              aria-label="Filtrar por marca"
+              className="h-9 w-full rounded-lg border border-zinc-800 bg-zinc-950/90 px-2.5 text-xs text-zinc-200 focus:border-blue-500 focus:outline-none"
+            >
+              <option value="">Todas las marcas</option>
+              {availableBrands.map((b) => (
+                <option key={b} value={b}>
+                  {b}
+                </option>
+              ))}
+            </select>
+            <select
+              value={catalogCategory}
+              onChange={(e) => {
+                setCatalogCategory(e.target.value);
+                setCatalogVisibleLimit(80);
+              }}
+              aria-label="Filtrar por categoría"
+              className="h-9 w-full rounded-lg border border-zinc-800 bg-zinc-950/90 px-2.5 text-xs text-zinc-200 focus:border-blue-500 focus:outline-none"
+            >
+              <option value="">Todas las categorías</option>
+              {availableCategories.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="max-h-[46dvh] overflow-y-auto divide-y divide-zinc-800/70 rounded-xl border border-zinc-800/80 bg-zinc-950/50">
             {catalogLoading ? (
               <div className="p-6 text-center text-xs text-zinc-500">Cargando catálogo...</div>
             ) : filteredProductos.length === 0 ? (
               <div className="p-6 text-center text-xs text-zinc-500">
-                Sin productos para &quot;{catalogSearch}&quot;.
+                Sin productos para los filtros actuales.
               </div>
             ) : (
-              filteredProductos.slice(0, 40).map((prod) => {
-                const qtyInQuote = productQtyMap.get(prod.id) || 0;
-                return (
-                  <button
-                    key={prod.id}
-                    type="button"
-                    onClick={() => handleAddProducto(prod)}
-                    className="flex w-full items-center justify-between gap-3 px-3.5 py-3 text-left active:bg-zinc-800/60 transition-colors"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mono text-[10px] text-blue-400">
-                          {prod.codigoInterno}
-                        </span>
-                        {prod.marca?.nombre && (
-                          <span className="text-[10px] text-zinc-500">· {prod.marca.nombre}</span>
-                        )}
-                        {qtyInQuote > 0 && (
-                          <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-emerald-300">
-                            x{qtyInQuote}
+              <>
+                {visibleProductos.map((prod) => {
+                  const qtyInQuote = productQtyMap.get(prod.id) || 0;
+                  return (
+                    <button
+                      key={prod.id}
+                      type="button"
+                      onClick={() => handleAddProducto(prod)}
+                      className="flex w-full items-center justify-between gap-3 px-3.5 py-3 text-left active:bg-zinc-800/60 transition-colors"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono text-[10px] text-blue-400">
+                            {prod.codigoInterno}
                           </span>
-                        )}
+                          {prod.marca?.nombre && (
+                            <span className="text-[10px] text-zinc-500">· {prod.marca.nombre}</span>
+                          )}
+                          {qtyInQuote > 0 && (
+                            <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-emerald-300">
+                              x{qtyInQuote}
+                            </span>
+                          )}
+                        </div>
+                        <p className="truncate text-sm font-medium text-zinc-100">{prod.nombre}</p>
                       </div>
-                      <p className="truncate text-sm font-medium text-zinc-100">{prod.nombre}</p>
-                    </div>
-                    <div className="flex items-center gap-2.5 shrink-0">
-                      <span className="font-mono text-xs font-semibold text-emerald-400 tabular-nums">
-                        {formatCurrency(prod.precioVenta)}
-                      </span>
-                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600/20 border border-blue-500/30 text-blue-300">
-                        <Plus className="h-4 w-4" />
-                      </span>
-                    </div>
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        <span className="font-mono text-xs font-semibold text-emerald-400 tabular-nums">
+                          {formatCurrency(prod.precioVenta)}
+                        </span>
+                        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600/20 border border-blue-500/30 text-blue-300">
+                          <Plus className="h-4 w-4" />
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+                {filteredProductos.length > catalogVisibleLimit && (
+                  <button
+                    type="button"
+                    onClick={() => setCatalogVisibleLimit((prev) => prev + 80)}
+                    className="w-full py-3 text-center text-xs font-medium text-blue-400 active:bg-zinc-800/40"
+                  >
+                    Mostrar más ({filteredProductos.length - catalogVisibleLimit} restantes)
                   </button>
-                );
-              })
+                )}
+              </>
             )}
           </div>
 
