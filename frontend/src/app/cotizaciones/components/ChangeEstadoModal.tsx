@@ -47,9 +47,9 @@ export function ChangeEstadoModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[480px] border-zinc-800 bg-zinc-900 text-zinc-100">
         <DialogHeader>
-          <DialogTitle className="text-white text-base flex items-center gap-2 border-b border-zinc-800 pb-3">
-            <RefreshCw className="h-5 w-5 text-indigo-400" />
-            Cambiar Estado de Cotización #{cotizacion.folio}
+          <DialogTitle className="text-white text-base flex items-center gap-2 border-b border-zinc-800 pb-3 pr-9">
+            <RefreshCw className="h-5 w-5 text-indigo-400 shrink-0" />
+            <span className="truncate">Cambiar Estado de Cotización #{cotizacion.folio}</span>
           </DialogTitle>
         </DialogHeader>
 
@@ -87,19 +87,19 @@ export function ChangeEstadoModal({
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-3 border-t border-zinc-800 pt-3">
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 sm:gap-3 border-t border-zinc-800 pt-3">
             <Button
               type="button"
               variant="outline"
               onClick={() => onOpenChange(false)}
-              className="border-zinc-800 text-zinc-400 hover:bg-zinc-800"
+              className="w-full sm:w-auto border-zinc-800 text-zinc-400 hover:bg-zinc-800"
             >
               Cancelar
             </Button>
             <Button
               type="submit"
               disabled={submitting}
-              className="bg-indigo-600 hover:bg-indigo-500 text-white font-medium shadow-lg shadow-indigo-600/20"
+              className="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-500 text-white font-medium shadow-lg shadow-indigo-600/20"
             >
               {submitting ? 'Guardando...' : 'Actualizar Estado'}
             </Button>
