@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
-import { Package, Plus, SlidersHorizontal } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { ArrowLeft, Package, Plus, SlidersHorizontal } from 'lucide-react';
 import { useProductos } from './hooks/useProductos';
 import { ProductoTable } from './components/ProductoTable';
 import { ProductoFormModal } from './components/ProductoFormModal';
@@ -52,6 +53,15 @@ export default function ProductosPage() {
   const [selectedProducto, setSelectedProducto] = useState<Producto | null>(null);
   const [duplicateSource, setDuplicateSource] = useState<Producto | null>(null);
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+  const [returnTo, setReturnTo] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const param = new URLSearchParams(window.location.search).get('returnTo');
+    if (param && param.startsWith('/cotizaciones/')) {
+      setReturnTo(param);
+    }
+  }, []);
 
   const activeAdvancedCount = [selectedMarcaId, selectedProveedorId].filter(Boolean).length;
 
@@ -100,17 +110,28 @@ export default function ProductosPage() {
         title="Catálogo de Productos"
         description="Equipos CCTV, DVR/NVR, insumos, márgenes comerciales y fichas técnicas."
         actions={
-          <Button
-            onClick={() => {
-              setSelectedProducto(null);
-              setDuplicateSource(null);
-              setFormOpen(true);
-            }}
-            className="h-10 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold gap-1.5 cursor-pointer"
-          >
-            <Plus className="h-4 w-4" />
-            Nuevo Producto
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {returnTo && (
+              <Link
+                href={returnTo}
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20 transition-colors"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Volver a la cotización
+              </Link>
+            )}
+            <Button
+              onClick={() => {
+                setSelectedProducto(null);
+                setDuplicateSource(null);
+                setFormOpen(true);
+              }}
+              className="h-10 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold gap-1.5 cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+              Nuevo Producto
+            </Button>
+          </div>
         }
       />
 
