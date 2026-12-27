@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -11,7 +11,6 @@ import {
   Bot,
   ChevronDown,
   ChevronUp,
-  Edit2,
   Eye,
   FileText,
   GripVertical,
@@ -19,6 +18,7 @@ import {
   Package,
   Plus,
   RefreshCw,
+  RotateCcw,
   Save,
   Search,
   Sparkles,
@@ -28,9 +28,6 @@ import {
 } from 'lucide-react';
 import { Cliente, CreateClienteInput, clientesService } from '@/services/clientes.service';
 import { Producto, productosService } from '@/services/productos.service';
-import { Marca, marcasService } from '@/services/marcas.service';
-import { Categoria, categoriasService } from '@/services/categorias.service';
-import { Proveedor, proveedoresService } from '@/services/proveedores.service';
 import {
   Cotizacion,
   CotizacionDetalleTipo,
@@ -45,9 +42,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Modal, PageHeader, SearchableSelect } from '@/components/shared';
 import { ClienteFormModal } from '@/app/clientes/components/ClienteFormModal';
-import { ProductoFormModal } from '@/app/productos/components/ProductoFormModal';
 import { ProductoDetailsModal } from '@/app/productos/components/ProductoDetailsModal';
-import { ProductoFormValues } from '@/app/productos/schemas';
 import { AiQuoteAssistantModal } from './AiQuoteAssistantModal';
 import { AiDraftQuoteItem } from '@/services/ai-agent.service';
 
@@ -144,16 +139,19 @@ export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEd
   const [catalogModalOpen, setCatalogModalOpen] = useState(false);
   const [conditionsOpen, setConditionsOpen] = useState(false);
   const [aiModalOpen, setAiModalOpen] = useState(false);
-
-  // Gestión in-situ de productos sin salir de la cotización
-  const [marcas, setMarcas] = useState<Marca[]>([]);
-  const [categorias, setCategorias] = useState<Categoria[]>([]);
-  const [proveedores, setProveedores] = useState<Proveedor[]>([]);
-  const [productDepsLoaded, setProductDepsLoaded] = useState(false);
-  const [productFormOpen, setProductFormOpen] = useState(false);
-  const [editingProducto, setEditingProducto] = useState<Producto | null>(null);
   const [viewingProducto, setViewingProducto] = useState<Producto | null>(null);
   const [productDetailsOpen, setProductDetailsOpen] = useState(false);
+
+  // Persistencia automática de borrador en navegador
+  const draftKey = isEditing && initialData
+    ? `seguritymz_quote_draft:${initialData.id}`
+    : 'seguritymz_quote_draft:new';
+  const draftHydratedRef = useRef(false);
+  const [draftRestored, setDraftRestored] = useState(false);
+
+  const productsHref = `/productos?returnTo=${encodeURIComponent(
+    isEditing && initialData ? `/cotizaciones/${initialData.id}/editar` : '/cotizaciones/nueva'
+  )}`;
 
   useEffect(() => {
     let active = true;
@@ -269,52 +267,146 @@ export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEd
     }
   };
 
-  const ensureProductDeps = async () => {
-    if (productDepsLoaded) return;
+  // Restaurar borrador local al montar
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
     try {
-      const [mRes, cRes, pRes] = await Promise.all([
-        marcasService.getAll({ limit: 100 }),
-        categoriasService.getAll({ limit: 100 }),
-        proveedoresService.getAll({ limit: 100 }),
-      ]);
-      setMarcas(mRes.data);
-      setCategorias(cRes.data);
-      setProveedores(pRes.data);
-      setProductDepsLoaded(true);
-    } catch (err: unknown) {
-      toast.error(getErrorMessage(err, 'No se pudieron cargar marcas y categorías'));
-    }
-  };
-
-  const openCreateProductoModal = async () => {
-    setEditingProducto(null);
-    setProductFormOpen(true);
-    await ensureProductDeps();
-  };
-
-  const openEditProductoModal = async (prod: Producto) => {
-    setEditingProducto(prod);
-    setProductFormOpen(true);
-    await ensureProductDeps();
-  };
-
-  const handleInPlaceProductSubmit = async (values: ProductoFormValues): Promise<boolean> => {
-    try {
-      if (editingProducto) {
-        const updated = await productosService.update(editingProducto.id, values);
-        setProductos((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
-        toast.success(`Producto "${updated.nombre}" actualizado`);
-      } else {
-        const created = await productosService.create(values);
-        setProductos((prev) => [created, ...prev]);
-        handleAddProducto(created);
-        toast.success(`Producto "${created.nombre}" creado y agregado a la cotización`);
+      const raw = window.localStorage.getItem(draftKey);
+      if (raw) {
+        const saved = JSON.parse(raw) as {
+          clienteId?: string;
+          estado?: CotizacionEstado;
+          tipoDocumento?: CotizacionTipoDocumento;
+          validezDias?: number;
+          formaPago?: string;
+          tiempoEjecucion?: string;
+          garantiaTexto?: string;
+          ivaModo?: CotizacionIvaModo;
+          porcentajeIva?: number;
+          observaciones?: string;
+          descuento?: number;
+          items?: FormItem[];
+        };
+        if (typeof saved.clienteId === 'string') setClienteId(saved.clienteId);
+        if (saved.estado) setEstado(saved.estado);
+        if (saved.tipoDocumento) setTipoDocumento(saved.tipoDocumento);
+        if (typeof saved.validezDias === 'number') setValidezDias(saved.validezDias);
+        if (typeof saved.formaPago === 'string') setFormaPago(saved.formaPago);
+        if (typeof saved.tiempoEjecucion === 'string') setTiempoEjecucion(saved.tiempoEjecucion);
+        if (typeof saved.garantiaTexto === 'string') setGarantiaTexto(saved.garantiaTexto);
+        if (saved.ivaModo) setIvaModo(saved.ivaModo);
+        if (typeof saved.porcentajeIva === 'number') setPorcentajeIva(saved.porcentajeIva);
+        if (typeof saved.observaciones === 'string') setObservaciones(saved.observaciones);
+        if (typeof saved.descuento === 'number') setDescuento(saved.descuento);
+        if (Array.isArray(saved.items)) setItems(saved.items);
+        setDraftRestored(true);
       }
-      return true;
-    } catch (err: unknown) {
-      toast.error(getErrorMessage(err, 'No se pudo guardar el producto'));
-      return false;
+    } catch {
+      // ignorar borrador corrupto
+    } finally {
+      draftHydratedRef.current = true;
     }
+  }, [draftKey]);
+
+  // Guardar borrador local automáticamente ante cualquier cambio
+  useEffect(() => {
+    if (!draftHydratedRef.current || typeof window === 'undefined') return;
+    const isBlankNew =
+      !isEditing &&
+      !clienteId &&
+      items.length === 0 &&
+      !observaciones.trim() &&
+      (Number(descuento) || 0) === 0;
+
+    if (isBlankNew) {
+      window.localStorage.removeItem(draftKey);
+      return;
+    }
+
+    try {
+      window.localStorage.setItem(
+        draftKey,
+        JSON.stringify({
+          clienteId,
+          estado,
+          tipoDocumento,
+          validezDias,
+          formaPago,
+          tiempoEjecucion,
+          garantiaTexto,
+          ivaModo,
+          porcentajeIva,
+          observaciones,
+          descuento,
+          items,
+          updatedAt: Date.now(),
+        })
+      );
+    } catch {
+      // ignorar errores de cuota en storage
+    }
+  }, [
+    draftKey,
+    isEditing,
+    clienteId,
+    estado,
+    tipoDocumento,
+    validezDias,
+    formaPago,
+    tiempoEjecucion,
+    garantiaTexto,
+    ivaModo,
+    porcentajeIva,
+    observaciones,
+    descuento,
+    items,
+  ]);
+
+  const handleDiscardDraft = () => {
+    if (typeof window !== 'undefined') {
+      window.localStorage.removeItem(draftKey);
+    }
+    setClienteId(initialData?.clienteId || defaultClienteId || '');
+    setEstado(initialData?.estado || 'BORRADOR');
+    setTipoDocumento(initialData?.tipoDocumento || 'COTIZACION');
+    setValidezDias(initialData?.validezDias ?? empresa.validezDiasDefault ?? 15);
+    setFormaPago(
+      initialData?.formaPago ??
+        empresa.formaPagoDefault ??
+        '50% al aprobar la cotización / 50% al entregar.'
+    );
+    setTiempoEjecucion(
+      initialData?.tiempoEjecucion ??
+        empresa.tiempoEjecucionDefault ??
+        '2 a 3 días hábiles tras aprobación.'
+    );
+    setGarantiaTexto(
+      initialData?.garantiaTexto ??
+        empresa.garantiaDefault ??
+        '12 meses de garantía directa por defectos de fábrica e instalación.'
+    );
+    setIvaModo(initialData?.ivaModo ?? empresa.ivaModoDefault ?? 'INCLUIDO');
+    setPorcentajeIva(
+      initialData
+        ? Number(initialData.porcentajeIva ?? 0)
+        : Number(empresa.porcentajeIvaDefault ?? 19)
+    );
+    setObservaciones(initialData?.observaciones || '');
+    setDescuento(initialData ? Number(initialData.descuento) || 0 : 0);
+    setItems(
+      initialData
+        ? initialData.detalles.map((d) => ({
+            productoId: d.productoId || undefined,
+            tipo: d.tipo,
+            nombre: d.nombre,
+            descripcion: d.descripcion || undefined,
+            cantidad: d.cantidad,
+            precioUnit: Number(d.precioUnit),
+          }))
+        : []
+    );
+    setDraftRestored(false);
+    toast.success('Borrador local descartado');
   };
 
   const availableBrands = useMemo(() => {
@@ -544,10 +636,12 @@ export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEd
 
       if (isEditing && initialData) {
         const updated = await cotizacionesService.update(initialData.id, payload);
+        if (typeof window !== 'undefined') window.localStorage.removeItem(draftKey);
         toast.success(`Cotización #${updated.folio} actualizada`);
         router.push(`/cotizaciones/${updated.id}`);
       } else {
         const created = await cotizacionesService.create(payload);
+        if (typeof window !== 'undefined') window.localStorage.removeItem(draftKey);
         toast.success(`Cotización #${created.folio} creada`);
         router.push(`/cotizaciones/${created.id}`);
       }
@@ -566,15 +660,14 @@ export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEd
         description="Selecciona un cliente, agrega equipos del catálogo o servicios de instalación y define condiciones comerciales."
         actions={
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={openCreateProductoModal}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-blue-500/30 bg-blue-500/10 px-3 text-xs font-medium text-blue-300 hover:bg-blue-500/20 hover:text-blue-200 transition-colors cursor-pointer"
-              title="Crear un producto nuevo sin salir de esta cotización"
+            <Link
+              href={productsHref}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-blue-500/30 bg-blue-500/10 px-3 text-xs font-medium text-blue-300 hover:bg-blue-500/20 hover:text-blue-200 transition-colors"
+              title="Ir al área completa de Productos (tu borrador de cotización se guarda automáticamente)"
             >
-              <Plus className="h-3.5 w-3.5" />
-              Nuevo Producto
-            </button>
+              <Package className="h-3.5 w-3.5" />
+              Ver Productos
+            </Link>
             <Link
               href={isEditing && initialData ? `/cotizaciones/${initialData.id}` : '/cotizaciones'}
               className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900/70 px-3 text-xs font-medium text-zinc-300 hover:bg-zinc-800 hover:text-white transition-colors"
@@ -585,6 +678,22 @@ export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEd
           </div>
         }
       />
+
+      {draftRestored && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-500/30 bg-blue-950/25 px-4 py-2.5 text-xs text-blue-200">
+          <span>
+            Borrador guardado automáticamente: puedes navegar a <strong>Productos</strong> u otros apartados sin perder esta cotización.
+          </span>
+          <button
+            type="button"
+            onClick={handleDiscardDraft}
+            className="inline-flex items-center gap-1 rounded-lg border border-blue-400/30 bg-blue-500/10 px-2.5 py-1 text-[11px] font-medium text-blue-200 hover:bg-blue-500/20 cursor-pointer"
+          >
+            <RotateCcw className="h-3 w-3" />
+            Descartar borrador
+          </button>
+        </div>
+      )}
 
       <form id="cotizacion-editor-form" onSubmit={handleSubmit} className="grid gap-5 lg:grid-cols-12 items-start pb-24 lg:pb-0">
         {/* Left Main Area (8 cols) */}
@@ -1124,15 +1233,13 @@ export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEd
                   >
                     <RefreshCw className={`h-3 w-3 ${refreshingCatalog ? 'animate-spin' : ''}`} />
                   </button>
-                  <button
-                    type="button"
-                    onClick={openCreateProductoModal}
-                    title="Crear producto nuevo sin salir de la cotización"
-                    className="inline-flex h-6 items-center gap-1 rounded-md border border-blue-500/30 bg-blue-500/10 px-2 text-[10px] font-medium text-blue-300 hover:bg-blue-500/20 cursor-pointer"
+                  <Link
+                    href={productsHref}
+                    title="Ir al área completa de Productos (borrador guardado)"
+                    className="inline-flex h-6 items-center gap-1 rounded-md border border-blue-500/30 bg-blue-500/10 px-2 text-[10px] font-medium text-blue-300 hover:bg-blue-500/20"
                   >
-                    <Plus className="h-2.5 w-2.5" />
-                    Nuevo
-                  </button>
+                    Ver todos
+                  </Link>
                 </div>
               </div>
 
@@ -1237,14 +1344,6 @@ export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEd
                             className="flex h-6 w-6 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200 cursor-pointer"
                           >
                             <Eye className="h-3 w-3" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => openEditProductoModal(prod)}
-                            title="Editar producto"
-                            className="flex h-6 w-6 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-800 hover:text-blue-300 cursor-pointer"
-                          >
-                            <Edit2 className="h-3 w-3" />
                           </button>
                           <button
                             type="button"
@@ -1428,14 +1527,13 @@ export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEd
                 <RefreshCw className={`h-3 w-3 ${refreshingCatalog ? 'animate-spin' : ''}`} />
                 Actualizar
               </button>
-              <button
-                type="button"
-                onClick={openCreateProductoModal}
-                className="inline-flex h-7 items-center gap-1 rounded-lg border border-blue-500/30 bg-blue-500/10 px-2.5 text-[11px] font-medium text-blue-300 hover:bg-blue-500/20 cursor-pointer"
+              <Link
+                href={productsHref}
+                className="inline-flex h-7 items-center gap-1 rounded-lg border border-blue-500/30 bg-blue-500/10 px-2.5 text-[11px] font-medium text-blue-300 hover:bg-blue-500/20"
               >
-                <Plus className="h-3 w-3" />
-                Nuevo Producto
-              </button>
+                <Package className="h-3 w-3" />
+                Ver Productos
+              </Link>
             </div>
           </div>
 
@@ -1580,16 +1678,6 @@ export function CotizacionEditor({ initialData, defaultClienteId }: CotizacionEd
           setErrors((prev) => ({ ...prev, items: '' }));
           toast.success(`${mapped.length} líneas agregadas por el Asistente IA`);
         }}
-      />
-
-      <ProductoFormModal
-        open={productFormOpen}
-        onOpenChange={setProductFormOpen}
-        onSubmit={handleInPlaceProductSubmit}
-        initialData={editingProducto}
-        marcas={marcas}
-        categorias={categorias}
-        proveedores={proveedores}
       />
 
       <ProductoDetailsModal
