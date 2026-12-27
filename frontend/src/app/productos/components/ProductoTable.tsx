@@ -182,9 +182,9 @@ export function ProductoTable({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 min-w-0 w-full">
       {/* Mobile Cards */}
-      <div className="grid gap-3 md:hidden">
+      <div className="grid grid-cols-1 gap-3 md:hidden min-w-0">
         {productos.map((producto) => {
           const isDeleted = Boolean(producto.deletedAt);
           const isQuickEditing = editingPriceId === producto.id;
@@ -195,12 +195,12 @@ export function ProductoTable({
           return (
             <div
               key={producto.id}
-              className={`rounded-xl border border-zinc-800/80 bg-zinc-900/50 p-4 space-y-3 ${
+              className={`min-w-0 w-full overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-900/50 p-4 space-y-3 ${
                 isDeleted ? 'opacity-65' : ''
               }`}
             >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-start gap-3 min-w-0">
+              <div className="flex items-start justify-between gap-2.5 min-w-0">
+                <div className="flex items-start gap-3 flex-1 min-w-0">
                   {producto.imagenUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
@@ -213,11 +213,11 @@ export function ProductoTable({
                       <Package className="h-5 w-5" />
                     </div>
                   )}
-                  <div className="min-w-0">
+                  <div className="flex-1 min-w-0">
                     <button
                       type="button"
                       onClick={() => copySku(producto.codigoInterno)}
-                      className="font-mono text-[11px] font-medium text-blue-400 hover:underline cursor-pointer"
+                      className="block max-w-full truncate font-mono text-[11px] font-medium text-blue-400 hover:underline cursor-pointer"
                       title="Copiar SKU"
                     >
                       {producto.codigoInterno}
@@ -225,7 +225,7 @@ export function ProductoTable({
                     <button
                       type="button"
                       onClick={() => onView(producto)}
-                      className="block text-left font-semibold text-zinc-100 truncate max-w-full hover:text-blue-300"
+                      className="block w-full text-left font-semibold text-zinc-100 truncate hover:text-blue-300"
                     >
                       {producto.nombre}
                     </button>
@@ -307,11 +307,11 @@ export function ProductoTable({
                   </div>
                 </div>
               ) : (
-                <div className="flex items-center justify-between border-t border-zinc-800/70 pt-2.5 text-xs">
-                  <span className="text-zinc-500">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800/70 pt-2.5 text-xs">
+                  <span className="text-zinc-500 min-w-0 truncate">
                     Costo: {formatCurrency(producto.precioCompra)} (+{producto.margenPorcentaje}%)
                   </span>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     <span className="font-mono text-sm font-semibold text-emerald-400 tabular-nums">
                       {formatCurrency(producto.precioVenta)}
                     </span>
@@ -329,7 +329,7 @@ export function ProductoTable({
                 </div>
               )}
 
-              <div className="flex justify-end border-t border-zinc-800/70 pt-2">
+              <div className="flex flex-wrap justify-end border-t border-zinc-800/70 pt-2">
                 {renderActions(producto)}
               </div>
             </div>

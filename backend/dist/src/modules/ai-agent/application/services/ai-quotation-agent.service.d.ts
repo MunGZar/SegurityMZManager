@@ -33,8 +33,12 @@ export declare class AiQuotationAgentService {
         warnings: string[];
         estimatedTotal: number;
     }>;
+    private buildSearchText;
+    private normalizeChannels;
+    private computeRecommendedStorageTb;
     private skillParseRequirements;
     private parseRequirementsDeterministic;
+    private extractChannelsFromProduct;
     private skillFindRecorder;
     private skillFindCamera;
     private skillFindStorage;
