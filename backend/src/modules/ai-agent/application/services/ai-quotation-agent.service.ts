@@ -24,6 +24,23 @@ export interface DraftQuoteItem {
   role: string;
 }
 
+interface CatalogProduct {
+  id: string;
+  codigoInterno: string;
+  nombre: string;
+  modelo: string | null;
+  descripcion: string | null;
+  precioVenta: unknown;
+  stock: number;
+  resolucion: string | null;
+  tecnologia: string | null;
+  tipo: string | null;
+  marca: { nombre: string } | null;
+  categoria: { nombre: string } | null;
+}
+
+const STANDARD_CHANNELS = [4, 8, 16, 32] as const;
+
 @Injectable()
 export class AiQuotationAgentService {
   private readonly logger = new Logger(AiQuotationAgentService.name);
@@ -34,40 +51,56 @@ export class AiQuotationAgentService {
   ) {}
 
   async generateQuoteDraft(prompt: string, preferredBrand?: string) {
-    const { requirements, engine } = await this.skillParseRequirements(
-      prompt,
-      preferredBrand,
-    );
-
-    const catalog = await this.prisma.producto.findMany({
-      where: { activo: true, deletedAt: null },
-      include: { marca: true, categoria: true },
-    });
+    const [{ requirements, engine }, catalog] = await Promise.all([
+      this.skillParseRequirements(prompt, preferredBrand),
+      this.prisma.producto.findMany({
+        where: { activo: true, deletedAt: null },
+        select: {
+          id: true,
+          codigoInterno: true,
+          nombre: true,
+          modelo: true,
+          descripcion: true,
+          precioVenta: true,
+          stock: true,
+          resolucion: true,
+          tecnologia: true,
+          tipo: true,
+          marca: { select: { nombre: true } },
+          categoria: { select: { nombre: true } },
+        },
+      }),
+    ]);
 
     const items: DraftQuoteItem[] = [];
     const warnings: string[] = [];
 
-    // Skill 2A: Grabador (DVR / XVR o NVR)
-    const recorder = this.skillFindRecorder(catalog, requirements);
-    if (recorder) {
+    // 1. Grabador (DVR/XVR o NVR) con fallback a capacidad superior si no hay exacto
+    const recorderResult = this.skillFindRecorder(catalog, requirements);
+    if (recorderResult.product) {
+      const rec = recorderResult.product;
       items.push({
-        productoId: recorder.id,
+        productoId: rec.id,
         tipo: 'PRODUCTO',
-        nombre: recorder.nombre,
+        nombre: rec.nombre,
         descripcion:
-          recorder.descripcion ||
-          `${recorder.marca?.nombre || ''} ${recorder.codigoInterno}`.trim(),
+          rec.descripcion ||
+          `${rec.marca?.nombre || ''} ${rec.codigoInterno}`.trim(),
         cantidad: 1,
-        precioUnit: Number(recorder.precioVenta),
+        precioUnit: Number(rec.precioVenta),
         role: 'Grabador',
       });
+      if (recorderResult.warning) warnings.push(recorderResult.warning);
+      if (rec.stock <= 0) {
+        warnings.push(`El grabador "${rec.nombre}" figura con stock 0.`);
+      }
     } else {
       warnings.push(
-        `No se encontró un ${requirements.technology === 'IP' ? 'NVR' : 'DVR/XVR'} activo de ${requirements.channels} canales exacto.`,
+        `No se encontró un ${requirements.technology === 'IP' ? 'NVR' : 'DVR/XVR'} activo de al menos ${requirements.channels} canales.`,
       );
     }
 
-    // Skill 2B: Cámaras
+    // 2. Cámaras
     const camera = this.skillFindCamera(catalog, requirements);
     if (camera) {
       items.push({
@@ -81,15 +114,21 @@ export class AiQuotationAgentService {
         precioUnit: Number(camera.precioVenta),
         role: 'Cámaras',
       });
+      if (camera.stock < requirements.cameraCount) {
+        warnings.push(
+          `Stock insuficiente de "${camera.nombre}": disponibles ${camera.stock}, requeridas ${requirements.cameraCount}.`,
+        );
+      }
     } else {
       warnings.push(
-        `No se encontró una cámara activa de ${requirements.resolution || 'la resolución solicitada'}.`,
+        `No se encontró una cámara activa${requirements.resolution ? ` de ${requirements.resolution}` : ''} (${requirements.technology}).`,
       );
     }
 
-    // Skill 2C: Disco Duro
-    const hdd = this.skillFindStorage(catalog, requirements.storageTb);
-    if (hdd) {
+    // 3. Almacenamiento (Disco Duro)
+    const hddResult = this.skillFindStorage(catalog, requirements.storageTb);
+    if (hddResult.product) {
+      const hdd = hddResult.product;
       items.push({
         productoId: hdd.id,
         tipo: 'PRODUCTO',
@@ -100,27 +139,43 @@ export class AiQuotationAgentService {
         precioUnit: Number(hdd.precioVenta),
         role: 'Almacenamiento',
       });
+      if (hddResult.warning) warnings.push(hddResult.warning);
     } else {
       warnings.push('No se encontró disco duro activo en el catálogo.');
     }
 
-    // Skill 2D: Accesorios de instalación desde la BD
+    // 4. Accesorios de instalación desde la BD
     if (requirements.includeAccessories) {
-      const accessories = this.skillFindAccessories(catalog, requirements);
+      const recorderHasPoe = Boolean(
+        recorderResult.product &&
+          requirements.technology === 'IP' &&
+          /\bpoe\b/i.test(this.buildSearchText(recorderResult.product)),
+      );
+      const accessories = this.skillFindAccessories(
+        catalog,
+        requirements,
+        recorderHasPoe,
+      );
       items.push(...accessories.items);
       warnings.push(...accessories.warnings);
     }
 
-    // Skill 3: Mano de obra / Instalación
+    // 5. Mano de obra / Instalación
     if (requirements.includeInstallation) {
       const cams = requirements.cameraCount;
+      const unitInstallPrice =
+        requirements.cabinetType === 'PTZ'
+          ? 75000
+          : requirements.technology === 'IP'
+            ? 55000
+            : 45000;
       items.push({
         tipo: 'SERVICIO',
         nombre: `Instalación y puesta en marcha (${cams} ${cams === 1 ? 'cámara' : 'cámaras'})`,
         descripcion:
           'Montaje físico de cámaras, ponchado/conectores, ajuste de ángulos, configuración de grabador, grabación y acceso remoto en app móvil.',
         cantidad: cams,
-        precioUnit: 45000,
+        precioUnit: unitInstallPrice,
         role: 'Servicio de Instalación',
       });
     }
@@ -140,6 +195,27 @@ export class AiQuotationAgentService {
       warnings,
       estimatedTotal,
     };
+  }
+
+  private buildSearchText(p: CatalogProduct): string {
+    return `${p.nombre} ${p.codigoInterno} ${p.modelo || ''} ${p.resolucion || ''} ${p.tecnologia || ''} ${p.tipo || ''} ${p.descripcion || ''}`.toLowerCase();
+  }
+
+  private normalizeChannels(count: number): number {
+    for (const ch of STANDARD_CHANNELS) {
+      if (count <= ch) return ch;
+    }
+    return 32;
+  }
+
+  private computeRecommendedStorageTb(
+    cameraCount: number,
+    resolution: string | null,
+  ): number {
+    const mp = resolution ? parseInt(resolution, 10) || 2 : 2;
+    if (cameraCount >= 16 && mp >= 4) return 4;
+    if (cameraCount >= 8 || (cameraCount >= 6 && mp >= 5)) return 2;
+    return 1;
   }
 
   private async skillParseRequirements(
@@ -163,13 +239,14 @@ export class AiQuotationAgentService {
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(8000),
         body: JSON.stringify({
           contents: [
             {
               role: 'user',
               parts: [
                 {
-                  text: `Extrae los requerimientos técnicos de CCTV de esta solicitud en JSON estricto con las llaves: cameraCount (number), channels (number: 4, 8, 16 o 32), resolution ("2MP"|"4MP"|"5MP"|"8MP"|null), technology ("IP"|"ANALOG"), brand (string|null), cabinetType ("DOMO"|"BALA"|"PTZ"|null), storageTb (number), includeAccessories (boolean), includeInstallation (boolean). Solicitud: "${prompt}"${preferredBrand ? ` Marca preferida: ${preferredBrand}` : ''}`,
+                  text: `Extrae requerimientos técnicos de CCTV en JSON estricto con llaves: cameraCount (number), channels (4|8|16|32), resolution ("2MP"|"4MP"|"5MP"|"8MP"|null), technology ("IP"|"ANALOG"), brand (string|null), cabinetType ("DOMO"|"BALA"|"PTZ"|null), storageTb (number), includeAccessories (boolean), includeInstallation (boolean). Solicitud: "${prompt}"${preferredBrand ? ` Marca preferida: ${preferredBrand}` : ''}`,
                 },
               ],
             },
@@ -196,32 +273,38 @@ export class AiQuotationAgentService {
       }
 
       const parsed = JSON.parse(rawText) as Partial<ParsedRequirements>;
-      const channels = [4, 8, 16, 32].includes(Number(parsed.channels))
-        ? Number(parsed.channels)
-        : fallback.channels;
       const cameraCount =
         parsed.cameraCount && Number(parsed.cameraCount) > 0
-          ? Number(parsed.cameraCount)
-          : channels;
+          ? Math.round(Number(parsed.cameraCount))
+          : fallback.cameraCount;
+      const rawChannels = STANDARD_CHANNELS.includes(
+        Number(parsed.channels) as (typeof STANDARD_CHANNELS)[number],
+      )
+        ? Number(parsed.channels)
+        : fallback.channels;
+      const channels = Math.max(
+        rawChannels,
+        this.normalizeChannels(cameraCount),
+      );
+      const resolution = parsed.resolution ?? fallback.resolution;
 
       return {
         engine: 'gemini',
         requirements: {
           cameraCount,
-          channels: Math.max(
-            channels,
-            cameraCount <= 4 ? 4 : cameraCount <= 8 ? 8 : 16,
-          ),
-          resolution: parsed.resolution ?? fallback.resolution,
+          channels,
+          resolution,
           technology: parsed.technology === 'IP' ? 'IP' : fallback.technology,
-          brand: preferredBrand || parsed.brand || fallback.brand,
+          brand: preferredBrand?.trim() || parsed.brand || fallback.brand,
           cabinetType: parsed.cabinetType ?? fallback.cabinetType,
           storageTb:
             parsed.storageTb && Number(parsed.storageTb) > 0
               ? Number(parsed.storageTb)
-              : fallback.storageTb,
-          includeAccessories: parsed.includeAccessories ?? true,
-          includeInstallation: parsed.includeInstallation ?? true,
+              : this.computeRecommendedStorageTb(cameraCount, resolution),
+          includeAccessories:
+            parsed.includeAccessories ?? fallback.includeAccessories,
+          includeInstallation:
+            parsed.includeInstallation ?? fallback.includeInstallation,
         },
       };
     } catch (err) {
@@ -239,30 +322,20 @@ export class AiQuotationAgentService {
     const chMatch =
       text.match(/(?:dvr|nvr|xvr|canales|ch)\s*(?:de\s*)?(\d+)/) ||
       text.match(/(\d+)\s*(?:canales|ch)/);
-    let channels = chMatch ? Number(chMatch[1]) : 4;
-    if (![4, 8, 16, 32].includes(channels)) {
-      channels =
-        channels <= 4 ? 4 : channels <= 8 ? 8 : channels <= 16 ? 16 : 32;
-    }
+    let channels = chMatch ? this.normalizeChannels(Number(chMatch[1])) : 4;
 
     const camMatch = text.match(/(\d+)\s*(?:camaras|cámaras|cam|domos|balas)/);
     const cameraCount = camMatch ? Math.max(1, Number(camMatch[1])) : channels;
     if (cameraCount > channels) {
-      channels =
-        cameraCount <= 4
-          ? 4
-          : cameraCount <= 8
-            ? 8
-            : cameraCount <= 16
-              ? 16
-              : 32;
+      channels = this.normalizeChannels(cameraCount);
     }
 
     let resolution: string | null = null;
     if (/\b(?:8\s*mp|8\s*mpx|4k)\b/.test(text)) resolution = '8MP';
     else if (/\b(?:5\s*mp|5\s*mpx|3k)\b/.test(text)) resolution = '5MP';
     else if (/\b(?:4\s*mp|4\s*mpx|2k)\b/.test(text)) resolution = '4MP';
-    else if (/\b(?:2\s*mp|2\s*mpx|1080p?)\b/.test(text)) resolution = '2MP';
+    else if (/\b(?:2\s*mp|2\s*mpx|1080p?|full\s*hd|fhd)\b/.test(text))
+      resolution = '2MP';
 
     const technology: 'IP' | 'ANALOG' =
       /\b(?:nvr|ip|poe)\b/.test(text) && !/\b(?:dvr|xvr|turbo|hd)\b/.test(text)
@@ -279,19 +352,27 @@ export class AiQuotationAgentService {
     }
 
     let cabinetType: 'DOMO' | 'BALA' | 'PTZ' | null = null;
-    if (text.includes('domo')) cabinetType = 'DOMO';
+    if (text.includes('ptz')) cabinetType = 'PTZ';
+    else if (text.includes('domo') || text.includes('interior'))
+      cabinetType = 'DOMO';
     else if (
       text.includes('bala') ||
       text.includes('bullet') ||
-      text.includes('exterior')
+      text.includes('exterior') ||
+      text.includes('intemperie')
     )
       cabinetType = 'BALA';
-    else if (text.includes('ptz')) cabinetType = 'PTZ';
 
     const tbMatch = text.match(/(\d+)\s*tb/);
-    const storageTb = tbMatch ? Number(tbMatch[1]) : channels >= 16 ? 2 : 1;
+    const storageTb = tbMatch
+      ? Math.max(1, Number(tbMatch[1]))
+      : this.computeRecommendedStorageTb(cameraCount, resolution);
 
-    const noInstall = /\bsin\s+instalaci[oó]n\b/.test(text);
+    const onlyEquipment = /\bsolo\s+equipos\b/.test(text);
+    const noInstall =
+      onlyEquipment || /\bsin\s+instalaci[oó]n\b/.test(text);
+    const noAccessories =
+      onlyEquipment || /\bsin\s+accesorios\b/.test(text);
 
     return {
       cameraCount,
@@ -301,27 +382,31 @@ export class AiQuotationAgentService {
       brand,
       cabinetType,
       storageTb,
-      includeAccessories: true,
+      includeAccessories: !noAccessories,
       includeInstallation: !noInstall,
     };
   }
 
-  private skillFindRecorder<
-    T extends {
-      id: string;
-      codigoInterno: string;
-      nombre: string;
-      descripcion: string | null;
-      precioVenta: unknown;
-      marca?: { nombre: string } | null;
-      categoria?: { nombre: string } | null;
-    },
-  >(catalog: T[], req: ParsedRequirements): T | null {
+  private extractChannelsFromProduct(p: CatalogProduct): number | null {
+    const txt = this.buildSearchText(p);
+    const explicit = txt.match(/\b(4|8|16|32)\s*(?:ch|canales)\b/);
+    if (explicit) return Number(explicit[1]);
+
+    const modelMatch = txt.match(/-(?:7[12]|xvr\d*)(04|08|16|32)/);
+    if (modelMatch) return Number(modelMatch[1]);
+
+    const standalone = txt.match(/\b(4|8|16|32)\b/);
+    return standalone ? Number(standalone[1]) : null;
+  }
+
+  private skillFindRecorder(
+    catalog: CatalogProduct[],
+    req: ParsedRequirements,
+  ): { product: CatalogProduct | null; warning?: string } {
     const isIp = req.technology === 'IP';
     const candidates = catalog.filter((p) => {
       const cat = (p.categoria?.nombre || '').toLowerCase();
-      const txt =
-        `${p.nombre} ${p.codigoInterno} ${p.descripcion || ''}`.toLowerCase();
+      const txt = this.buildSearchText(p);
       if (isIp) return cat.includes('nvr') || /\bnvr\b/.test(txt);
       return (
         cat.includes('dvr') ||
@@ -332,50 +417,52 @@ export class AiQuotationAgentService {
 
     const scored = candidates
       .map((p) => {
-        const txt =
-          `${p.nombre} ${p.codigoInterno} ${p.descripcion || ''}`.toLowerCase();
+        const txt = this.buildSearchText(p);
         const brandName = (p.marca?.nombre || '').toLowerCase();
-        let score = 0;
+        const ch = this.extractChannelsFromProduct(p);
+        if (ch !== null && ch < req.channels) {
+          return { p, ch, score: -1 };
+        }
 
-        const chPatterns = [
-          new RegExp(`\\b${req.channels}\\s*(?:ch|canales)\\b`),
-          new RegExp(
-            `-(?:7[12]|xvr\\d*)${req.channels < 10 ? '0' : ''}${req.channels}`,
-          ),
-          new RegExp(`\\b${req.channels}\\b`),
-        ];
-        if (chPatterns.some((rx) => rx.test(txt))) score += 50;
+        let score = 0;
+        if (ch === req.channels) score += 60;
+        else if (ch !== null && ch > req.channels) score += 35 - (ch - req.channels);
+        else score += 10;
+
         if (req.brand && brandName.includes(req.brand.toLowerCase()))
           score += 25;
         if (req.resolution) {
           const mp = req.resolution.replace('MP', '');
           if (new RegExp(`\\b${mp}\\s*mp`).test(txt)) score += 20;
         }
+        if (p.stock > 0) score += 10;
         if (Number(p.precioVenta) > 0) score += 5;
 
-        return { p, score };
+        return { p, ch, score };
       })
-      .filter((x) => x.score >= 50)
+      .filter((x) => x.score >= 30)
       .sort(
         (a, b) =>
           b.score - a.score ||
           Number(a.p.precioVenta) - Number(b.p.precioVenta),
       );
 
-    return scored[0]?.p ?? null;
+    const best = scored[0];
+    if (!best) return { product: null };
+
+    if (best.ch !== null && best.ch > req.channels) {
+      return {
+        product: best.p,
+        warning: `No se encontró grabador exacto de ${req.channels} canales; se seleccionó uno compatible de ${best.ch} canales.`,
+      };
+    }
+    return { product: best.p };
   }
 
-  private skillFindCamera<
-    T extends {
-      id: string;
-      codigoInterno: string;
-      nombre: string;
-      descripcion: string | null;
-      precioVenta: unknown;
-      marca?: { nombre: string } | null;
-      categoria?: { nombre: string } | null;
-    },
-  >(catalog: T[], req: ParsedRequirements): T | null {
+  private skillFindCamera(
+    catalog: CatalogProduct[],
+    req: ParsedRequirements,
+  ): CatalogProduct | null {
     const isIp = req.technology === 'IP';
     const candidates = catalog.filter((p) => {
       const cat = (p.categoria?.nombre || '').toLowerCase();
@@ -384,18 +471,23 @@ export class AiQuotationAgentService {
 
     const scored = candidates
       .map((p) => {
-        const txt =
-          `${p.nombre} ${p.codigoInterno} ${p.descripcion || ''}`.toLowerCase();
+        const txt = this.buildSearchText(p);
+        const techField = (p.tecnologia || '').toLowerCase();
+        const resField = (p.resolucion || '').toLowerCase();
+        const tipoField = (p.tipo || '').toLowerCase();
         const brandName = (p.marca?.nombre || '').toLowerCase();
         let score = 0;
 
-        const looksIp = /\bip\b|ipc-|ds-2cd|poe/.test(txt);
-        if (isIp && looksIp) score += 30;
-        if (!isIp && !looksIp) score += 30;
+        const looksIp =
+          techField.includes('ip') || /\bip\b|ipc-|ds-2cd|poe/.test(txt);
+        if (isIp && looksIp) score += 35;
+        else if (!isIp && !looksIp) score += 35;
+        else score -= 25;
 
         if (req.resolution) {
           const mp = req.resolution.replace('MP', '');
-          if (new RegExp(`\\b${mp}\\s*(?:mp|mpx|megapixel)`).test(txt)) {
+          const resRegex = new RegExp(`\\b${mp}\\s*(?:mp|mpx|megapixel)`);
+          if (resRegex.test(resField) || resRegex.test(txt)) {
             score += 45;
           } else if (req.resolution === '5MP' && /\b3k\b/.test(txt)) {
             score += 40;
@@ -408,8 +500,15 @@ export class AiQuotationAgentService {
 
         if (req.brand && brandName.includes(req.brand.toLowerCase()))
           score += 20;
-        if (req.cabinetType && txt.includes(req.cabinetType.toLowerCase()))
+        if (
+          req.cabinetType &&
+          (tipoField.includes(req.cabinetType.toLowerCase()) ||
+            txt.includes(req.cabinetType.toLowerCase()))
+        ) {
           score += 15;
+        }
+        if (p.stock >= req.cameraCount) score += 15;
+        else if (p.stock > 0) score += 5;
         if (Number(p.precioVenta) > 0) score += 5;
 
         return { p, score };
@@ -423,19 +522,13 @@ export class AiQuotationAgentService {
     return scored[0]?.p ?? null;
   }
 
-  private skillFindStorage<
-    T extends {
-      id: string;
-      codigoInterno: string;
-      nombre: string;
-      descripcion: string | null;
-      precioVenta: unknown;
-      categoria?: { nombre: string } | null;
-    },
-  >(catalog: T[], storageTb: number): T | null {
+  private skillFindStorage(
+    catalog: CatalogProduct[],
+    storageTb: number,
+  ): { product: CatalogProduct | null; warning?: string } {
     const candidates = catalog.filter((p) => {
       const cat = (p.categoria?.nombre || '').toLowerCase();
-      const txt = `${p.nombre} ${p.descripcion || ''}`.toLowerCase();
+      const txt = this.buildSearchText(p);
       return (
         (cat.includes('almacenamiento') ||
           /\b(?:disco|hdd|purple|skyhawk)\b/.test(txt)) &&
@@ -445,12 +538,19 @@ export class AiQuotationAgentService {
 
     const scored = candidates
       .map((p) => {
-        const txt =
-          `${p.nombre} ${p.codigoInterno} ${p.descripcion || ''}`.toLowerCase();
+        const txt = this.buildSearchText(p);
+        const tbMatch = txt.match(/\b(\d+)\s*tb\b/);
+        const capTb = tbMatch ? Number(tbMatch[1]) : null;
         let score = 0;
-        if (new RegExp(`\\b${storageTb}\\s*tb\\b`).test(txt)) score += 50;
+
+        if (capTb === storageTb) score += 60;
+        else if (capTb !== null && capTb > storageTb)
+          score += 35 - (capTb - storageTb) * 2;
+        else if (capTb !== null) score += 10;
+
         if (/purple|skyhawk|vigilancia|surveillance/.test(txt)) score += 20;
-        return { p, score };
+        if (p.stock > 0) score += 10;
+        return { p, capTb, score };
       })
       .sort(
         (a, b) =>
@@ -458,19 +558,23 @@ export class AiQuotationAgentService {
           Number(a.p.precioVenta) - Number(b.p.precioVenta),
       );
 
-    return scored[0]?.p ?? null;
+    const best = scored[0];
+    if (!best) return { product: null };
+
+    if (best.capTb !== null && best.capTb !== storageTb) {
+      return {
+        product: best.p,
+        warning: `No se encontró disco de ${storageTb}TB; se seleccionó uno de ${best.capTb}TB.`,
+      };
+    }
+    return { product: best.p };
   }
 
-  private skillFindAccessories<
-    T extends {
-      id: string;
-      codigoInterno: string;
-      nombre: string;
-      descripcion: string | null;
-      precioVenta: unknown;
-      categoria?: { nombre: string } | null;
-    },
-  >(catalog: T[], req: ParsedRequirements) {
+  private skillFindAccessories(
+    catalog: CatalogProduct[],
+    req: ParsedRequirements,
+    recorderHasPoe: boolean,
+  ) {
     const items: DraftQuoteItem[] = [];
     const warnings: string[] = [];
     const cams = req.cameraCount;
@@ -478,16 +582,18 @@ export class AiQuotationAgentService {
     const findBest = (keywords: RegExp, avoid?: RegExp) =>
       catalog
         .filter((p) => {
-          const txt =
-            `${p.nombre} ${p.codigoInterno} ${p.descripcion || ''}`.toLowerCase();
+          const txt = this.buildSearchText(p);
           return (
             keywords.test(txt) &&
             (!avoid || !avoid.test(txt)) &&
             Number(p.precioVenta) > 0
           );
         })
-        .sort((a, b) => Number(a.precioVenta) - Number(b.precioVenta))[0] ??
-      null;
+        .sort(
+          (a, b) =>
+            Number(b.stock > 0) - Number(a.stock > 0) ||
+            Number(a.precioVenta) - Number(b.precioVenta),
+        )[0] ?? null;
 
     if (req.technology === 'ANALOG') {
       const balun = findBest(/\bbalun\b/, /\bactivo\b/);
@@ -523,8 +629,29 @@ export class AiQuotationAgentService {
       } else {
         warnings.push('No se encontró fuente 12V en el catálogo.');
       }
-    } else {
-      const poeSwitch = findBest(/\bswitch\b.*\bpoe\b|\bpoe\b.*\bswitch\b/);
+    } else if (!recorderHasPoe) {
+      const poeCandidates = catalog
+        .filter((p) => {
+          const txt = this.buildSearchText(p);
+          return (
+            /\bswitch\b.*\bpoe\b|\bpoe\b.*\bswitch\b/.test(txt) &&
+            Number(p.precioVenta) > 0
+          );
+        })
+        .map((p) => {
+          const txt = this.buildSearchText(p);
+          const portsMatch = txt.match(/\b(\d+)\s*(?:puertos|ports|p)\b/);
+          const ports = portsMatch ? Number(portsMatch[1]) : 8;
+          return { p, ports };
+        })
+        .filter((x) => x.ports >= cams)
+        .sort(
+          (a, b) =>
+            a.ports - b.ports ||
+            Number(a.p.precioVenta) - Number(b.p.precioVenta),
+        );
+
+      const poeSwitch = poeCandidates[0]?.p ?? findBest(/\bswitch\b.*\bpoe\b|\bpoe\b.*\bswitch\b/);
       if (poeSwitch) {
         items.push({
           productoId: poeSwitch.id,
@@ -535,6 +662,10 @@ export class AiQuotationAgentService {
           precioUnit: Number(poeSwitch.precioVenta),
           role: 'Switch PoE',
         });
+      } else {
+        warnings.push(
+          `El NVR no especifica PoE integrado y no se encontró Switch PoE para ${cams} cámaras.`,
+        );
       }
     }
 
@@ -557,12 +688,15 @@ export class AiQuotationAgentService {
       /\bpatch\s*cord\b/,
     );
     if (cable) {
+      const cableTxt = this.buildSearchText(cable);
+      const isByMeter = /\b(?:metro|mts|por\s*metro)\b/.test(cableTxt) && !/\bbobina|305\s*m\b/.test(cableTxt);
+      const cableQty = isByMeter ? cams * 20 : Math.max(1, Math.ceil(cams / 12));
       items.push({
         productoId: cable.id,
         tipo: 'PRODUCTO',
         nombre: cable.nombre,
         descripcion: cable.descripcion || 'Cableado UTP para video y energía',
-        cantidad: 1,
+        cantidad: cableQty,
         precioUnit: Number(cable.precioVenta),
         role: 'Cableado UTP',
       });
@@ -580,6 +714,6 @@ export class AiQuotationAgentService {
   ): string {
     const prodCount = items.filter((i) => i.tipo === 'PRODUCTO').length;
     const servCount = items.filter((i) => i.tipo === 'SERVICIO').length;
-    return `Propuesta armada (${engine === 'gemini' ? 'IA Gemini + Catálogo' : 'Motor CCTV + Catálogo'}) para ${req.cameraCount} cámaras${req.resolution ? ` ${req.resolution}` : ''} con grabador de ${req.channels} canales (${req.technology})${req.brand ? ` marca ${req.brand}` : ''}: ${prodCount} líneas de equipos/accesorios reales de tu base de datos y ${servCount} de instalación.`;
+    return `Propuesta armada (${engine === 'gemini' ? 'IA Gemini + Catálogo' : 'Motor CCTV + Catálogo'}) para ${req.cameraCount} cámaras${req.resolution ? ` ${req.resolution}` : ''} con grabador de ${req.channels} canales (${req.technology})${req.brand ? ` marca ${req.brand}` : ''} y ${req.storageTb}TB de almacenamiento: ${prodCount} líneas de equipos/accesorios reales y ${servCount} de instalación.`;
   }
 }

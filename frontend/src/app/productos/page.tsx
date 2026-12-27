@@ -94,7 +94,7 @@ export default function ProductosPage() {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 min-w-0 w-full">
       <PageHeader
         icon={Package}
         title="Catálogo de Productos"

@@ -19,10 +19,8 @@ coverage/
 *.log
 npm-debug.log*
 
-# Graphify: conservar solamente el grafo compartido
-graphify-out/*
-!graphify-out/graph.json
-!graphify-out/manifest.json
+# Graphify: generado localmente por hooks/CLI, no versionado en Git
+graphify-out/
 
 # Sistema operativo
 .DS_Store
