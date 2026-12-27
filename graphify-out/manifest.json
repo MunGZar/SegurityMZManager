@@ -2521,26 +2521,26 @@
   },
   "backend/prisma/migrations/20260805171253_init/migration.sql": {
     "mtime": 1789094826.232019,
-    "seen": 1798339509.339461,
-    "ast_hash": "",
+    "seen": 1798340993.9025662,
+    "ast_hash": "5ff4015126a3a2d1adeb1cfb4f90016f",
     "semantic_hash": ""
   },
   "backend/prisma/migrations/20260805172200_update_usuario_auth/migration.sql": {
     "mtime": 1789094826.232019,
-    "seen": 1798339509.3394687,
-    "ast_hash": "",
+    "seen": 1798340993.9025743,
+    "ast_hash": "b8950a5077d49d782325fcec906a02d4",
     "semantic_hash": ""
   },
   "backend/prisma/migrations/20260910223100_update_schema/migration.sql": {
     "mtime": 1789097459.1168578,
-    "seen": 1798339509.339474,
-    "ast_hash": "",
+    "seen": 1798340993.9025805,
+    "ast_hash": "3644f832c1f8172a172e040cbad5dea3",
     "semantic_hash": ""
   },
   "backend/prisma/migrations/20261202045235_add_empresa_config_and_cotizacion_pdf_fields/migration.sql": {
     "mtime": 1796965928.6436255,
-    "seen": 1798339509.3394792,
-    "ast_hash": "",
+    "seen": 1798340993.9025865,
+    "ast_hash": "409345039c1ecf8c0d42cd4a1319e1ed",
     "semantic_hash": ""
   },
   "backend/package-lock.json": {
